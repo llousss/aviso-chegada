@@ -1,0 +1,107 @@
+{% extends 'casca.html' %}
+{% block titulo %}Posição do veículo · Auditoria de alertas{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='posicao.css') }}">{% endblock %}
+{% block titulo_pagina %}Posição do veículo{% endblock %}
+{% block subtitulo %}O veículo esteve no cliente? De que horas a que horas? Bate com a V2 e com a cerca?{% endblock %}
+{% block pagina %}
+<main class="conteudo posicao" id="p-pagina" data-csrf="{{ csrf_token() }}">
+  <p class="erro-geral" id="erro" role="alert" hidden></p>
+  <form class="caixa pos-consulta" id="p-form" novalidate>
+    <div class="cob-campo pc-placa">
+      <label for="p-placa">Placa</label>
+      <input id="p-placa" list="p-placas" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-1D23" required>
+      <datalist id="p-placas"></datalist>
+    </div>
+    <div class="cob-campo pc-quando">
+      <label for="p-quando">Data e hora</label>
+      <div class="pc-quando-linha">
+        <input id="p-quando" type="datetime-local" step="60" required>
+        <div class="pc-atalhos" role="group" aria-label="Atalhos de horário">
+          <button type="button" class="botao pequeno" data-atalho="agora">Agora</button>
+          <button type="button" class="botao pequeno" data-atalho="-60" aria-label="Uma hora antes">−1 h</button>
+          <button type="button" class="botao pequeno" data-atalho="60" aria-label="Uma hora depois">+1 h</button>
+        </div>
+      </div>
+    </div>
+    <div class="cob-campo pc-cliente">
+      <label for="p-cliente">Cliente</label>
+      <input id="p-cliente" type="search" list="p-clientes" autocomplete="off" spellcheck="false" placeholder="Nome ou código (vazio = sem cliente)">
+      <datalist id="p-clientes"></datalist>
+      <span class="sub pos-dica" id="p-cliente-dica">Os clientes que a placa visitou no dia aparecem primeiro; digite o nome para buscar outro.</span>
+    </div>
+    <div class="pos-acoes">
+      <button type="submit" class="botao primario">Ver posição</button>
+      <button type="button" class="ajuda" data-ajuda="posicaoVeiculo">?</button>
+    </div>
+    <p class="p-erro" id="p-erro" role="alert" hidden></p>
+  </form>
+
+  <div class="pos-resultado" id="p-resultado" hidden>
+    <section class="caixa pos-veredito" id="p-veredito" aria-live="polite" aria-label="Resumo da consulta"></section>
+
+    <section class="caixa pos-fontes-caixa" id="p-fontes-caixa" aria-label="Chegada e saída por fonte" hidden>
+      <div class="caixa-cab">
+        <h2>Chegada e saída por fonte</h2>
+        <span class="dir"><span id="p-fontes-nota"></span><button type="button" class="ajuda" data-ajuda="fontes">?</button></span>
+      </div>
+      <div id="p-fontes" class="pos-fontes"></div>
+    </section>
+
+    <section class="caixa pos-linha-caixa" aria-label="Linha do tempo do período">
+      <div class="caixa-cab">
+        <h2>Linha do tempo</h2>
+        <div class="segmentado pequeno" role="group" aria-label="Tamanho do período" id="p-janelas"></div>
+        <span class="dir"><span id="p-periodo"></span><button type="button" class="ajuda" data-ajuda="linhaTempo">?</button></span>
+      </div>
+      <div id="p-linha" class="pos-linha"></div>
+      <div class="pos-legenda" id="p-linha-legenda" aria-hidden="true"></div>
+    </section>
+
+    <section class="caixa pos-mapa-caixa" aria-label="Mapa e posição selecionada">
+      <div class="caixa-cab">
+        <h2 id="p-mapa-titulo">Mapa</h2>
+        <div class="segmentado pequeno" role="group" aria-label="Mapa de ruas ou planta esquemática">
+          <button type="button" data-vista="mapa" aria-pressed="true">Mapa</button>
+          <button type="button" data-vista="planta" aria-pressed="false">Planta</button>
+        </div>
+        <div class="segmentado pequeno" role="group" aria-label="Enquadramento">
+          <button type="button" data-zoom="cliente" aria-pressed="true">Perto do cliente</button>
+          <button type="button" data-zoom="tudo" aria-pressed="false">Trajeto todo</button>
+        </div>
+        <span class="dir"><span class="pos-mapa-aviso" id="p-mapa-aviso" role="status"></span><button type="button" class="ajuda" data-ajuda="planta">?</button></span>
+      </div>
+      <div class="pos-mapa-grade">
+        <div class="pos-mapa">
+          <div id="p-mapa-ruas" class="pos-mapa-ruas" hidden></div>
+          <div id="p-planta" class="pos-planta-desenho"></div>
+          <div class="pos-legenda" id="p-legenda" aria-hidden="true"></div>
+        </div>
+        <aside class="pos-cartao" id="p-cartao" aria-label="Posição selecionada"></aside>
+      </div>
+      <details class="pos-distancia" id="p-distancia">
+        <summary><span>Distância ao longo do tempo</span><span class="sub" id="p-distancia-sub"></span></summary>
+        <div class="pos-distancia-corpo">
+          <div id="p-grafico"></div>
+          <p class="tr-dica">Passe o mouse ou toque no gráfico para escolher a posição; com o gráfico em foco, use ← → (PgUp/PgDn pula 10). <button type="button" class="ajuda" data-ajuda="trajeto">?</button></p>
+        </div>
+      </details>
+    </section>
+
+    <section class="caixa pos-paradas-caixa" aria-label="Paradas do período">
+      <div class="caixa-cab">
+        <h2>Paradas do período</h2>
+        <span class="dir"><span id="p-paradas-nota"></span><button type="button" class="ajuda" data-ajuda="paradas">?</button></span>
+      </div>
+      <div id="p-paradas"></div>
+    </section>
+  </div>
+  <p class="vazio caixa" id="p-vazio"><strong>Digite a placa e o horário</strong>Com o cliente escolhido, a tela diz se o veículo esteve lá, de que horas a que horas, e mostra a cerca e o trajeto.</p>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='ajuda.js') }}"></script>
+<script src="{{ url_for('static', filename='trajeto.js') }}"></script>
+<script src="{{ url_for('static', filename='graficos.js') }}"></script>
+<script src="{{ url_for('static', filename='posicao.js') }}"></script>
+{% endblock %}

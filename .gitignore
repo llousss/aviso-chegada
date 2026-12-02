@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.env
+credenciais*.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+painel/usuarios.json
+painel/usuarios.json.tmp
+painel/dados/

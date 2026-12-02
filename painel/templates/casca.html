@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{#- Casca comum das telas logadas: menu lateral (barra embaixo no celular), topo da página e avisos rápidos.
+    Cada tela preenche: titulo_pagina, subtitulo, acoes (botões do topo), pagina (conteúdo) e scripts. -#}
+{% block corpo %}
+<div class="casca">
+  <nav class="menu" aria-label="Menu principal">
+    <div class="menu-marca">
+      <img src="{{ url_for('static', filename='logo-32.png') }}" alt="" width="28" height="28">
+      <div><strong>Auditoria</strong><span>Alertas e cobranças · V2</span></div>
+    </div>
+    <div class="menu-links">
+      <a class="menu-link" href="{{ url_for('index') }}" data-ico="radar"{% if pagina == 'hoje' %} aria-current="page"{% endif %}>
+        <span class="menu-txt">Hoje</span><span class="menu-n" id="menu-n-hoje"></span></a>
+      <a class="menu-link" href="{{ url_for('pagina_cobrancas') }}" data-ico="moeda"{% if pagina == 'cobrancas' %} aria-current="page"{% endif %}>
+        <span class="menu-txt">Cobranças</span><span class="menu-n" id="menu-n-cobrancas"></span></a>
+      <a class="menu-link" href="{{ url_for('pagina_clientes') }}" data-ico="predio"{% if pagina == 'clientes' %} aria-current="page"{% endif %}>
+        <span class="menu-txt">Clientes</span><span class="menu-n" id="menu-n-clientes"></span></a>
+      <a class="menu-link" href="{{ url_for('pagina_posicao') }}" data-ico="pino" id="menu-posicao"{% if pagina == 'posicao' %} aria-current="page"{% endif %}>
+        <span class="menu-txt">Posição</span></a>
+      <a class="menu-link" href="{{ url_for('pagina_tendencias') }}" data-ico="grafico"{% if pagina == 'tendencias' %} aria-current="page"{% endif %}>
+        <span class="menu-txt">Tendências</span></a>
+    </div>
+    <div class="menu-rodape">
+      <div class="menu-estados">
+        <div class="menu-estado" id="menu-job" hidden></div>
+        <div class="menu-estado" id="menu-envio" hidden></div>
+      </div>
+      <form method="post" action="{{ url_for('logout') }}" class="menu-usuario">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <span class="avatar" aria-hidden="true">{{ usuario[:1] }}</span>
+        <span title="Usuário">{{ usuario }}</span>
+        <button type="submit" class="botao discreto pequeno">Sair</button>
+      </form>
+    </div>
+  </nav>
+  <div class="area">
+    <header class="topo">
+      <div class="topo-titulo">
+        <h1>{% block titulo_pagina %}{% endblock %}</h1>
+        <p>{% block subtitulo %}{% endblock %}</p>
+      </div>
+      <form method="post" action="{{ url_for('logout') }}" class="topo-sair">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button type="submit" class="botao discreto pequeno">Sair ({{ usuario }})</button>
+      </form>
+      <div class="topo-estados" aria-label="Situação do sistema">
+        <span class="menu-estado" id="menu-job-cel" hidden></span>
+        <span class="menu-estado" id="menu-envio-cel" hidden></span>
+      </div>
+      <div class="topo-acoes">{% block acoes %}{% endblock %}</div>
+    </header>
+    {% block pagina %}{% endblock %}
+  </div>
+</div>
+<div class="avisos-rapidos" id="avisos-rapidos" role="status" aria-live="polite"></div>
+<script src="{{ url_for('static', filename='casca.js') }}"></script>
+{% block scripts %}{% endblock %}
+{% endblock %}

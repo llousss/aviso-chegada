@@ -1,0 +1,170 @@
+{% extends 'casca.html' %}
+{% block titulo %}Hoje · Auditoria de alertas{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">{% endblock %}
+{% block titulo_pagina %}<span id="titulo-dia">Hoje</span>{% endblock %}
+{% block subtitulo %}<span id="subtitulo-dia">Carregando…</span>{% endblock %}
+{% block acoes %}
+<div class="dia-nav">
+  <button type="button" class="botao icone" id="dia-anterior" aria-label="Dia anterior" aria-keyshortcuts="ArrowLeft">‹</button>
+  <input type="date" id="dia" aria-label="Dia">
+  <button type="button" class="botao icone" id="dia-seguinte" aria-label="Dia seguinte" aria-keyshortcuts="ArrowRight">›</button>
+  <button type="button" class="botao" id="hoje">Hoje</button>
+</div>
+<input type="search" id="busca" class="hoje-busca" placeholder="Placa, cliente, manifesto, CT-e, NF ou OT" aria-label="Buscar visita" aria-keyshortcuts="/" autocomplete="off">
+<button type="button" class="botao" id="atualizar" title="Atualizar agora">Atualizar</button>
+{% endblock %}
+{% block pagina %}
+<main class="conteudo hoje" data-dias="{{ dias }}" data-csrf="{{ csrf_token() }}">
+  <p class="erro-geral" id="erro" role="alert" hidden></p>
+
+  <section class="indicadores" aria-label="Resumo do dia">
+    <button type="button" class="indicador" id="k-abertas" data-filtro="abertas" aria-pressed="false">
+      <span class="i-rotulo" id="k-abertas-rotulo">No cliente agora</span>
+      <span class="i-valor"><strong id="k-abertas-n"><span class="esqueleto num-esq"></span></strong></span>
+      <span class="i-sub" id="k-abertas-sub"></span>
+    </button>
+    <button type="button" class="indicador" id="k-perto" data-filtro="perto" aria-pressed="false">
+      <span class="i-rotulo" id="k-perto-rotulo">Começam a cobrar em até 1 h</span>
+      <span class="i-valor"><strong id="k-perto-n"><span class="esqueleto num-esq"></span></strong></span>
+      <span class="i-sub" id="k-perto-sub"></span>
+    </button>
+    <button type="button" class="indicador" id="k-acima" data-filtro="acima" aria-pressed="false" data-tom="cobra">
+      <span class="i-rotulo" id="k-acima-rotulo">Acima de 3 h agora</span>
+      <span class="i-valor"><strong id="k-acima-n"><span class="esqueleto num-esq"></span></strong></span>
+      <span class="i-sub" id="k-acima-sub"></span>
+    </button>
+    <button type="button" class="indicador" id="k-visitas" data-filtro="todas" aria-pressed="false">
+      <span class="i-rotulo" id="k-visitas-rotulo">Visitas hoje</span>
+      <span class="i-valor"><strong id="k-visitas-n"><span class="esqueleto num-esq"></span></strong></span>
+      <span class="i-sub" id="k-visitas-sub"></span>
+    </button>
+  </section>
+
+  <section class="caixa agir" id="agir" aria-labelledby="agir-titulo">
+    <div class="caixa-cab"><h2 id="agir-titulo">Precisa agir</h2><span class="contador" id="agir-n"></span>
+      <span class="dir"><button class="ajuda" data-ajuda="atencao">?</button></span></div>
+    <ul class="agir-lista" id="agir-lista"></ul>
+    <p class="agir-vazio" id="agir-vazio" hidden><span class="pill" data-tom="ok">Tudo em dia</span> Nenhum alerta parado, motorista esperando resposta ou cobrança travada.</p>
+  </section>
+
+  <section class="visitas" aria-label="Visitas">
+    <div class="filtros">
+      <div class="segmentado" role="group" aria-label="Situação">
+        <button type="button" data-filtro="todas" aria-pressed="true">Todas</button>
+        <button type="button" data-filtro="abertas" aria-pressed="false">No cliente</button>
+        <button type="button" data-filtro="cobradas" aria-pressed="false">Cobradas</button>
+        <button type="button" data-filtro="curtas" aria-pressed="false">Antes de 3 h</button>
+      </div>
+      <select id="operacao" aria-label="Operação">
+        <option value="">Coleta e descarga</option>
+        <option value="CARGA">Só coleta</option>
+        <option value="DESCARGA">Só descarga</option>
+      </select>
+      <span class="filtro-extra" id="filtro-extra" hidden><span id="filtro-extra-txt"></span><button type="button" class="botao discreto pequeno" id="filtro-extra-limpar">Mostrar todas</button></span>
+      <button type="button" class="botao discreto como-ler" id="como-ler">Como ler esta tela</button>
+    </div>
+
+    <section class="caixa grupo" id="g-abertas" aria-labelledby="g-abertas-titulo">
+      <div class="caixa-cab"><h2 id="g-abertas-titulo">No cliente agora</h2><span class="contador" id="g-abertas-n"></span>
+        <span class="grupo-resumo" id="g-abertas-resumo"></span>
+        <span class="dir">ordem: quem cobra primeiro <button class="ajuda" data-ajuda="abertas">?</button></span></div>
+      <div class="visita-eixo" aria-hidden="true"><span class="ve-titulo">tempo contado</span><span class="ve-escala"><span class="ve-0">0</span><span class="ve-1">1 h</span><span class="ve-2">2 h</span><span class="ve-3">3 h · cobra</span><span class="ve-5">5 h</span><span class="ve-8">8 h</span></span></div>
+      <ul class="lista" id="l-abertas"></ul>
+    </section>
+    <section class="caixa grupo" id="g-encerradas" aria-labelledby="g-encerradas-titulo">
+      <div class="caixa-cab"><h2 id="g-encerradas-titulo">Encerradas hoje</h2><span class="contador" id="g-encerradas-n"></span>
+        <span class="dir"><button class="ajuda" data-ajuda="encerradas">?</button>
+          <button type="button" class="botao pequeno" id="ver-encerradas" aria-expanded="false" aria-controls="l-encerradas">Ver lista</button></span></div>
+      <div class="desfecho" id="desfecho"></div>
+      <ul class="lista compacta" id="l-encerradas" hidden></ul>
+    </section>
+    <p class="vazio caixa" id="vazio" hidden></p>
+    <details class="caixa dia-horario" id="gantt-caixa">
+      <summary class="caixa-cab"><h2 id="gantt-titulo">Ver o dia por horário</h2><span class="sub">chegada e saída de cada veículo no relógio, para revisar o dia</span></summary>
+      <div class="caixa-cab gantt-opcoes">
+        <div class="segmentado pequeno" role="group" aria-label="Visitas no gráfico">
+          <button type="button" data-gantt="principais" aria-pressed="true">No cliente e encerradas com 1 h ou mais</button>
+          <button type="button" data-gantt="todas" aria-pressed="false">Todas</button>
+        </div>
+        <span class="dir"><button class="ajuda" data-ajuda="linhaDia">?</button></span>
+      </div>
+      <div class="gantt-caixa" id="gantt"></div>
+      <div class="gantt-legenda" aria-hidden="true">
+        <span><i class="lg-nao"></i>no cliente, ainda não conta</span>
+        <span><i class="lg-conta"></i>contando até 3 h</span>
+        <span><i class="lg-cobra"></i>acima de 3 h (cobrança)</span>
+        <span><i class="lg-proj"></i>projeção até 3 h</span>
+        <span><i class="lg-ok"></i>saiu antes de 3 h</span>
+        <span><i class="lg-ok2"></i>motorista chamado</span>
+        <span><i class="lg-quase"></i>saiu perto de 3 h</span>
+      </div>
+    </details>
+
+  </section>
+</main>
+
+<dialog class="como-ler-dialogo" id="d-como-ler" aria-labelledby="d-como-ler-titulo">
+  <div class="cl-topo"><h2 id="d-como-ler-titulo">Como ler esta tela</h2><button type="button" class="botao icone" data-fechar aria-label="Fechar">×</button></div>
+  <div class="cl-corpo">
+    <section class="cl-bloco">
+      <h3>A linha da visita</h3>
+      <div class="cl-exemplo" aria-hidden="true">
+        <span class="cl-faixa" data-s="cobra"></span><b class="placa">DEF-2G45</b>
+        <span class="cl-txt">Cliente · documentos</span>
+        <span class="cl-tempo"><b>6h31</b> contadas<span class="tbar"><span class="tb-c"></span><span class="tb-x"></span><span class="tb-t"></span><span class="tb-t t2"></span><span class="tb-3"></span></span></span>
+        <span class="pill" data-tom="cobra">Cobrando +3h31</span>
+      </div>
+      <dl class="cl-lista">
+        <dt><span class="cl-faixa" data-s="conta"></span>Faixa azul</dt><dd>contando, ainda longe de 3 h.</dd>
+        <dt><span class="cl-faixa" data-s="perto"></span>Faixa âmbar</dt><dd>a menos de 30 min de 3 h, ou esperando a resposta do motorista.</dd>
+        <dt><span class="cl-faixa" data-s="cobra"></span>Faixa roxa</dt><dd>passou de 3 h: o excedente é cobrado.</dd>
+        <dt><span class="cl-faixa" data-s="ok"></span>Faixa verde</dt><dd>encerrada sem cobrança.</dd>
+        <dt>Barra</dt><dd>a mesma escala de 0 a 8 h em todas as linhas, com a linha de 3 h atravessando a lista. Azul = contado até 3 h, lilás = excedente (cobrança).</dd>
+        <dt>Bolinhas</dt><dd><span class="mk" data-f="ok"></span> enviado · <span class="mk" data-f="espera"></span> esperando (fila ou motorista) · <span class="mk" data-f="erro"></span> erro · <span class="mk" data-f="vazio"></span> ainda não · <span class="mk" data-f="nao"></span> não se aplica. Passe o mouse para o detalhe.</dd>
+      </dl>
+    </section>
+    <section class="cl-bloco cl-temas">
+      <h3>Explicações</h3>
+      <p class="sub">Toque num tema para ler.</p>
+      <ul>
+        <li>Indicadores do topo <button class="ajuda" data-ajuda="indicadores">?</button></li>
+        <li>Situação da visita <button class="ajuda" data-ajuda="situacao">?</button></li>
+        <li>Tempo contado e "cobra às" <button class="ajuda" data-ajuda="tempo">?</button></li>
+        <li>Bolinhas de e-mail e pergunta ao motorista <button class="ajuda" data-ajuda="alertas">?</button></li>
+        <li>Cliente, pagador e documentos <button class="ajuda" data-ajuda="cliente">?</button></li>
+        <li>Cerca aberta <button class="ajuda" data-ajuda="cerca">?</button></li>
+        <li>Situação do job <button class="ajuda" data-ajuda="job">?</button></li>
+      </ul>
+      <h3>Atalhos</h3>
+      <dl class="cl-atalhos">
+        <dt><kbd>/</kbd></dt><dd>buscar</dd>
+        <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>descer e subir nas visitas</dd>
+        <dt><kbd>Enter</kbd></dt><dd>abrir a visita</dd>
+        <dt><kbd>Esc</kbd></dt><dd>fechar o painel</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>dia anterior e seguinte</dd>
+      </dl>
+    </section>
+  </div>
+</dialog>
+
+<aside class="detalhe" id="detalhe" aria-label="Detalhe da visita" hidden>
+  <div class="detalhe-topo">
+    <div class="d-cab">
+      <span class="estado-ico" id="d-ico"></span>
+      <div>
+        <h2 id="d-titulo"></h2>
+        <p id="d-sub"></p>
+      </div>
+    </div>
+    <button type="button" class="botao icone" id="d-fechar" aria-label="Fechar">×</button>
+  </div>
+  <div class="detalhe-corpo" id="d-corpo"></div>
+</aside>
+<div class="veu" id="veu" hidden></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='ajuda.js') }}"></script>
+<script src="{{ url_for('static', filename='trajeto.js') }}"></script>
+<script src="{{ url_for('static', filename='graficos.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

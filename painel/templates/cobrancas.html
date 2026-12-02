@@ -1,0 +1,80 @@
+{% extends 'casca.html' %}
+{% block titulo %}Cobranças de estadia{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='cobrancas.css') }}">{% endblock %}
+{% block titulo_pagina %}Cobranças de estadia{% endblock %}
+{% block subtitulo %}Saídas cobradas da V2 · planilha no modelo do Estadia · lida a cada 10 min{% endblock %}
+{% block acoes %}
+<input type="search" id="busca" class="cob-busca" placeholder="Placa, cliente, pagador, CT-e, NF ou OT" aria-label="Buscar cobrança" autocomplete="off">
+<button type="button" class="botao" id="capturar" title="Lê agora as saídas cobradas da V2 (o app também lê sozinho a cada 10 min)">Buscar saídas novas</button>
+{% endblock %}
+{% block pagina %}
+<main class="conteudo cob" data-csrf="{{ csrf_token() }}">
+  <p class="erro-geral" id="erro" role="alert" hidden></p>
+
+  <section class="cob-bloqueios" id="bloqueios" aria-labelledby="bloq-titulo" hidden>
+    <div class="bloq-cab">
+      <h2 id="bloq-titulo"></h2>
+      <span id="bloq-sub"></span>
+    </div>
+    <ul class="bloq-lista" id="bloq-lista"></ul>
+  </section>
+
+  <nav class="etapas" id="etapas" aria-label="Etapas da cobrança">
+    <button type="button" class="etapa" data-status="pendente" aria-pressed="true"><span class="e-nome">Aguardando validação</span><strong class="e-n">–</strong><span class="e-valor"></span></button>
+    <button type="button" class="etapa" data-status="validada" aria-pressed="false"><span class="e-nome">Validadas, a enviar</span><strong class="e-n">–</strong><span class="e-valor"></span></button>
+    <button type="button" class="etapa" data-status="enviada" aria-pressed="false"><span class="e-nome">Enviadas</span><strong class="e-n">–</strong><span class="e-valor"></span></button>
+    <button type="button" class="etapa lateral" data-status="descartada" aria-pressed="false"><span class="e-nome">Descartadas</span><strong class="e-n">–</strong><span class="e-valor"></span></button>
+    <button type="button" class="etapa lateral" data-status="todas" aria-pressed="false"><span class="e-nome">Todas</span><strong class="e-n">–</strong><span class="e-valor"></span></button>
+  </nav>
+  <p class="cob-aviso" id="aviso-envio" hidden></p>
+
+  <div class="cob-grade">
+    <section class="caixa cob-lista-caixa" aria-labelledby="lista-titulo">
+      <div class="caixa-cab">
+        <h2 id="lista-titulo">Aguardando validação</h2><span class="contador" id="lista-n"></span>
+        <label class="dir cob-sel-todas" id="sel-todas-rotulo" hidden><input type="checkbox" id="sel-todas"> todas prontas</label>
+      </div>
+      <div class="cob-filtro-bloq" id="filtro-bloq" hidden>
+        <span id="filtro-bloq-txt"></span>
+        <button type="button" class="botao discreto pequeno" id="filtro-bloq-limpar">Mostrar todas</button>
+      </div>
+      <div class="cob-lista" id="lista" aria-busy="true">
+        <div class="cob-esqueleto"><span class="esqueleto"></span><span class="esqueleto"></span><span class="esqueleto"></span></div>
+      </div>
+      <p class="vazio" id="vazio" hidden></p>
+      <div class="lote" id="lote" hidden>
+        <span id="lote-txt"></span>
+        <button type="button" class="botao discreto pequeno" id="lote-limpar">Limpar</button>
+        <button type="button" class="botao cobra" id="lote-validar">Validar</button>
+      </div>
+    </section>
+    <section class="caixa cob-detalhe" id="detalhe" aria-live="polite">
+      <div class="vazio cob-dica"><strong>Escolha uma cobrança na lista</strong>Confira o valor, ajuste se precisar e valide. Atalhos: <kbd>J</kbd>/<kbd>K</kbd> navegam, <kbd>V</kbd> valida.</div>
+    </section>
+  </div>
+</main>
+
+<dialog class="cob-dialogo" id="d-descartar" aria-labelledby="d-descartar-titulo">
+  <form method="dialog" id="f-descartar">
+    <h2 id="d-descartar-titulo">Descartar cobrança</h2>
+    <p>A cobrança sai da fila de validação e não gera planilha. Dá para restaurar depois.</p>
+    <label for="motivo">Motivo</label>
+    <input id="motivo" maxlength="300" required placeholder="Ex.: já cobrada pelo Estadia, cliente isento">
+    <div class="cob-dialogo-acoes">
+      <button type="button" class="botao discreto" data-fechar>Cancelar</button>
+      <button type="submit" class="botao perigo">Descartar</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="cob-dialogo" id="d-enviar" aria-labelledby="d-enviar-titulo">
+  <form method="dialog" id="f-enviar">
+    <h2 id="d-enviar-titulo">Enviar cobrança</h2>
+    <p id="d-enviar-txt"></p>
+    <div class="cob-dialogo-acoes">
+      <button type="button" class="botao discreto" data-fechar>Cancelar</button>
+      <button type="submit" class="botao cobra" id="d-enviar-ok">Enviar</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='cobrancas.js') }}"></script>{% endblock %}

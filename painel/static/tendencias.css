@@ -1,0 +1,37 @@
+/* Tendências: barras por dia, ranking de clientes, mapa de calor e cobranças por mês. */
+.tend-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.tend-grafico { padding: 12px 16px 0; overflow-x: auto; }
+.barras { display: block; width: 100%; min-width: 420px; height: auto; }
+.br-grade { stroke: var(--borda); stroke-width: 1; }
+.br-eixo { stroke: var(--borda-forte); stroke-width: 1; }
+.br-eixo-t { fill: var(--texto-3); font: 500 10.5px var(--f-mono); }
+.br-valor { fill: var(--texto); font: 700 11px var(--f-mono); }
+.br-rotulo { fill: var(--texto-2); font: 600 11.5px var(--f-texto); }
+.br-sub { fill: var(--texto-3); font: 500 10px var(--f-texto); }
+
+.ranking { list-style: none; margin: 0; padding: 6px 16px 14px; display: grid; gap: 10px; counter-reset: rk; }
+.ranking li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; counter-increment: rk; }
+.rk-nome { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-nome::before { content: counter(rk) ". "; color: var(--texto-3); font-weight: 500; }
+.rk-num { font-size: 12px; color: var(--texto-2); text-align: right; white-space: nowrap; }
+.rk-num strong { color: var(--texto); font-family: var(--f-mono); }
+.rk-barra { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--superficie-2); overflow: hidden; }
+.rk-total { display: block; height: 100%; background: var(--barra-conta); border-radius: 4px; }
+.rk-acima { grid-column: 1 / -1; font-size: 11px; color: var(--cobra); font-weight: 600; }
+.rk-acima.zero { color: var(--texto-3); font-weight: 400; }
+
+.calor-caixa { overflow-x: auto; padding: 12px 16px 16px; }
+.calor { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 640px; font-size: 11px; table-layout: fixed; }
+.calor thead th:first-child, .calor tbody th { width: 58px; }
+.calor thead th { overflow: visible; font-size: 10px; }
+.calor th { font-weight: 500; color: var(--texto-3); font-family: var(--f-mono); text-align: left; white-space: nowrap; padding: 0 4px; }
+.calor thead th { text-align: left; }
+.calor td { height: 26px; border-radius: 4px; text-align: center; color: var(--texto); font: 600 11px var(--f-mono); background: var(--superficie-2); }
+.calor td[data-n="1"] { background: color-mix(in srgb, var(--acento) 22%, var(--superficie)); }
+.calor td[data-n="2"] { background: color-mix(in srgb, var(--acento) 45%, var(--superficie)); }
+.calor td[data-n="3"] { background: color-mix(in srgb, var(--acento) 70%, var(--superficie)); color: var(--sobre-cor); }
+.calor td[data-n="4"] { background: var(--acento); color: var(--sobre-cor); }
+
+@media (max-width: 1100px) {
+  .tend-grade { grid-template-columns: minmax(0, 1fr); }
+}

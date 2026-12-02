@@ -1,0 +1,51 @@
+{% extends 'casca.html' %}
+{% block titulo %}Tendências · Auditoria de alertas{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='tendencias.css') }}">{% endblock %}
+{% block titulo_pagina %}Tendências{% endblock %}
+{% block subtitulo %}<span id="subtitulo">Últimos {{ dias }} dias e hoje · o que a V2 guarda</span>{% endblock %}
+{% block acoes %}<button class="ajuda" data-ajuda="tendencias">?</button>{% endblock %}
+{% block pagina %}
+<main class="conteudo tendencias">
+  <p class="erro-geral" id="erro" role="alert" hidden></p>
+
+  <section class="indicadores" aria-label="Resumo do período">
+    <div class="indicador"><span class="i-rotulo">Visitas no período</span><span class="i-valor"><strong id="t-visitas"><span class="esqueleto num-esq"></span></strong></span><span class="i-sub" id="t-visitas-sub"></span></div>
+    <div class="indicador" data-tom="cobra"><span class="i-rotulo">Passaram de 3 h</span><span class="i-valor"><strong id="t-acima"><span class="esqueleto num-esq"></span></strong></span><span class="i-sub" id="t-acima-sub"></span></div>
+    <div class="indicador"><span class="i-rotulo">Tempo médio contado</span><span class="i-valor"><strong id="t-media"><span class="esqueleto num-esq"></span></strong></span><span class="i-sub" id="t-media-sub"></span></div>
+    <div class="indicador" data-tom="cobra"><span class="i-rotulo">Horas cobradas (e-mail de saída)</span><span class="i-valor"><strong id="t-cobradas"><span class="esqueleto num-esq"></span></strong></span><span class="i-sub" id="t-cobradas-sub"></span></div>
+  </section>
+
+  <div class="tend-grade">
+    <section class="caixa" aria-labelledby="g-dias-titulo">
+      <div class="caixa-cab"><h2 id="g-dias-titulo">Visitas por dia</h2><span class="dir">pelo dia da chegada</span></div>
+      <div class="tend-grafico" id="g-dias"></div>
+      <div class="gantt-legenda" aria-hidden="true">
+        <span><i class="lg-ok"></i>até 3 h</span><span><i class="lg-cobra"></i>passou de 3 h</span><span><i class="lg-ok2"></i>motorista chamado (sem cobrança)</span>
+      </div>
+    </section>
+    <section class="caixa" aria-labelledby="g-cli-titulo">
+      <div class="caixa-cab"><h2 id="g-cli-titulo">Clientes que mais seguram os veículos</h2><span class="dir">horas contadas no período</span></div>
+      <ol class="ranking" id="g-clientes"></ol>
+    </section>
+  </div>
+
+  <section class="caixa" aria-labelledby="g-calor-titulo">
+    <div class="caixa-cab"><h2 id="g-calor-titulo">Chegadas por hora</h2><span class="dir">quanto mais escuro, mais veículos chegando</span></div>
+    <div class="calor-caixa" id="g-calor"></div>
+  </section>
+
+  <section class="caixa" aria-labelledby="g-mes-titulo">
+    <div class="caixa-cab"><h2 id="g-mes-titulo">Cobranças de estadia por mês</h2><span class="dir">histórico local das cobranças, pelo mês da saída</span></div>
+    <div class="tend-grafico" id="g-mes"></div>
+    <div class="gantt-legenda" aria-hidden="true">
+      <span><i class="lg-cobra"></i>enviado</span><span><i class="lg-conta"></i>validado, a enviar</span>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='ajuda.js') }}"></script>
+<script src="{{ url_for('static', filename='graficos.js') }}"></script>
+<script src="{{ url_for('static', filename='tendencias.js') }}"></script>
+{% endblock %}

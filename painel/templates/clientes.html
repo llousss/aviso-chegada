@@ -1,0 +1,32 @@
+{% extends 'casca.html' %}
+{% block titulo %}Clientes e taxas{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='clientes.css') }}">{% endblock %}
+{% block titulo_pagina %}Clientes e taxas{% endblock %}
+{% block subtitulo %}Taxa da estadia, layout da planilha e e-mails de cobrança{% endblock %}
+{% block acoes %}
+<button type="button" class="botao" id="abrir-frotas">Tipo de veículo por frota</button>
+<button type="button" class="botao primario" id="novo">+ Novo cliente</button>
+{% endblock %}
+{% block pagina %}
+<main class="conteudo cli" data-csrf="{{ csrf_token() }}">
+  <p class="erro-geral" id="erro" role="alert" hidden></p>
+  <div class="cli-grade">
+    <aside class="cli-lado" aria-label="Clientes">
+      <input type="search" id="filtro" placeholder="Filtrar clientes" aria-label="Filtrar clientes">
+      <section class="caixa cli-bloco cli-bloco-sem" id="sec-sem" hidden>
+        <h2 class="cli-secao">Falta cadastrar <span class="sub">travam cobranças</span></h2>
+        <ul class="cli-lista" id="lista-sem"></ul>
+      </section>
+      <section class="caixa cli-bloco">
+        <h2 class="cli-secao">Clientes cadastrados</h2>
+        <ul class="cli-lista" id="lista"></ul>
+        <p class="vazio" id="vazio" hidden>Nenhum cliente cadastrado ainda.</p>
+      </section>
+    </aside>
+    <section class="caixa cli-painel" id="painel" aria-live="polite">
+      <div class="vazio cob-dica"><strong>Escolha um cliente</strong>Os da lista "Falta cadastrar" estão travando cobranças: comece por eles. Ou clique em <b>+ Novo cliente</b>.</div>
+    </section>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='clientes.js') }}"></script>{% endblock %}
