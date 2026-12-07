@@ -1,5 +1,7 @@
 # Aviso de chegada e saída
 
+[![testes](https://github.com/llousss/aviso-chegada/actions/workflows/testes.yml/badge.svg)](https://github.com/llousss/aviso-chegada/actions/workflows/testes.yml)
+
 Rotina T-SQL que avisa por e-mail a chegada, cada hora de espera e a saída do caminhão no cliente, a partir da
 posição do rastreador, e um painel web só de leitura que mostra o que essa rotina decidiu.
 
