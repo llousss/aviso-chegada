@@ -17,6 +17,8 @@
         <span class="menu-txt">Clientes</span><span class="menu-n" id="menu-n-clientes"></span></a>
       <a class="menu-link" href="{{ url_for('pagina_posicao') }}" data-ico="pino" id="menu-posicao"{% if pagina == 'posicao' %} aria-current="page"{% endif %}>
         <span class="menu-txt">Posição</span></a>
+      <a class="menu-link" href="{{ url_for('pagina_paradas') }}" data-ico="relogio"{% if pagina == 'paradas' %} aria-current="page"{% endif %}>
+        <span class="menu-txt">Paradas</span></a>
       <a class="menu-link" href="{{ url_for('pagina_tendencias') }}" data-ico="grafico"{% if pagina == 'tendencias' %} aria-current="page"{% endif %}>
         <span class="menu-txt">Tendências</span></a>
     </div>

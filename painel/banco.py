@@ -170,6 +170,49 @@ WHERE H.VEICULO = ? AND CR.COD_PARCEIRO = ?
 ORDER BY H.DATA_ENTRADA
 """
 
+# --- histórico de paradas (paradas.py) ---
+# Posições de um veículo num período de até 31 dias (mesmo índice COD_VEICULO+DATA_HORA). TOP 50001: a linha
+# a mais só avisa que o período veio cortado.
+_SQL_POSICOES_PERIODO = """
+SELECT TOP (50001) V.DATA_HORA, V.LAT, V.LON, V.IGNICAO, V.VELOCIDADE, V.REFERENCIA
+FROM POSICOES_RASTREADOR V WITH (NOLOCK)
+WHERE V.COD_VEICULO = ? AND V.DATA_HORA >= ? AND V.DATA_HORA <= ?
+ORDER BY V.DATA_HORA
+"""
+
+# Todas as cercas (com o cliente e a cidade) e todos os pontos dos polígonos, para dizer em que cliente cada parada
+# aconteceu. Tabelas pequenas; o app guarda por 1 h.
+_SQL_CERCAS_TODAS = """
+SELECT CR.ID, CR.NOME, CR.RAIO, CR.LATITUDE, CR.LONGITUDE, CR.COD_PARCEIRO, CLI.RAZAO_SOCIAL, MUN.DESCRICAO AS CIDADE, MUN.ESTADO
+FROM CERCA CR WITH (NOLOCK)
+LEFT JOIN CLIENTES CLI WITH (NOLOCK) ON CLI.COD_PARCEIRO = CR.COD_PARCEIRO
+LEFT JOIN MUNICIPIOS MUN WITH (NOLOCK) ON MUN.COD_MUNICIPIO = CLI.COD_MUNICIPIO
+"""
+
+_SQL_CERCA_PONTOS_TODOS = """
+SELECT CP.CERCA_ID, CP.ORDEM, CP.LATITUDE, CP.LONGITUDE
+FROM CERCA_VERTICES CP WITH (NOLOCK)
+WHERE NOT (CP.LATITUDE = 0 AND CP.LONGITUDE = 0)
+ORDER BY CP.CERCA_ID, CP.ORDEM, CP.ID
+"""
+
+# Clientes com coordenada no cadastro: parada fora de cerca, perto do ponto do cadastro. Guardado por 1 h.
+_SQL_CLIENTES_GEO_TODOS = """
+SELECT CLI.COD_PARCEIRO, CLI.RAZAO_SOCIAL, CLI.LAT, CLI.LON, CLI.RAIO_METROS, MUN.DESCRICAO AS CIDADE, MUN.ESTADO
+FROM CLIENTES CLI WITH (NOLOCK)
+LEFT JOIN MUNICIPIOS MUN WITH (NOLOCK) ON MUN.COD_MUNICIPIO = CLI.COD_MUNICIPIO
+WHERE CLI.LAT IS NOT NULL AND CLI.LON IS NOT NULL AND NOT (CLI.LAT = 0 AND CLI.LON = 0)
+"""
+
+# Visitas da V2 da placa que se sobrepõem ao período (o controle guarda 7 dias). Placa como no controle (ABC-1D23).
+_SQL_VISITAS_PLACA = """
+SELECT C.ID, C.COD_CLIENTE, C.NOME_CLIENTE, C.TIPO_OPERACAO, C.MANIFESTO, C.DOCUMENTOS, C.DATA_CHEGADA, C.DATA_SAIDA,
+       C.ALERTA_SAIDA
+FROM CONTROLE_AVISO_CHEGADA_V2 C WITH (NOLOCK)
+WHERE C.COD_VEICULO = ? AND C.DATA_CHEGADA <= ? AND (C.DATA_SAIDA IS NULL OR C.DATA_SAIDA >= ?)
+ORDER BY C.DATA_CHEGADA
+"""
+
 # --- cobrança de estadia (cobrancas.py) ---
 # Saídas cobradas da V2 ('E' = e-mail de saída enviado, mais de 3 h contadas). O controle só guarda 7 dias: o app copia
 # cada uma para o arquivo local de cobranças (dados/cobrancas.db) na primeira leitura.
@@ -326,7 +369,8 @@ CONSULTAS = (_SQL_AGORA, _SQL_TEM_PROGRAMADA, _SQL_VISITAS, _SQL_VISITAS_ORIGEM,
              _SQL_POSICOES_VIZINHAS, _SQL_CERCAS, _SQL_CERCA_PONTOS, _SQL_CLIENTE_GEO, _SQL_CERCA_EVENTOS,
              _SQL_SAIDAS_COBRADAS, _SQL_SAIDAS_COBRADAS_ORIGEM, _SQL_ESTADIA_CTE, _SQL_ESTADIA_NFC,
              _SQL_ESTADIA_OST, _SQL_ESTADIA_IOS, _SQL_INICIO_CONTAGEM, _SQL_PROGRAMACAO,
-             _SQL_FROTAS, _SQL_BUSCA_CLIENTES, _SQL_CONTATOS_ALERTA, *_PROGRAMADA.values())
+             _SQL_FROTAS, _SQL_BUSCA_CLIENTES, _SQL_CONTATOS_ALERTA, _SQL_POSICOES_PERIODO, _SQL_CERCAS_TODAS,
+             _SQL_CERCA_PONTOS_TODOS, _SQL_CLIENTES_GEO_TODOS, _SQL_VISITAS_PLACA, *_PROGRAMADA.values())
 
 # (tem a P33 no banco, time.monotonic() da última conferência); None = ainda não conferiu neste processo
 _programada_cache = None
@@ -480,6 +524,16 @@ class Conexao:
     def cerca_pontos(self, codcli):
         """Pontos dos polígonos das cercas do cliente, em ordem."""
         return self._ler(_SQL_CERCA_PONTOS, codcli)
+
+    def posicoes_periodo(self, codvei, inicio, fim):
+        return self._ler(_SQL_POSICOES_PERIODO, codvei, inicio, fim)
+
+    def geo_todos(self):
+        """(cercas, pontos dos polígonos, clientes com coordenada): tudo o que identifica onde o veículo parou."""
+        return self._ler(_SQL_CERCAS_TODAS), self._ler(_SQL_CERCA_PONTOS_TODOS), self._ler(_SQL_CLIENTES_GEO_TODOS)
+
+    def visitas_placa(self, placa, inicio, fim):
+        return self._ler(_SQL_VISITAS_PLACA, placa, fim, inicio)
 
     def cerca_eventos(self, codvei, codcli, inicio, fim):
         return self._ler(_SQL_CERCA_EVENTOS, codvei, codcli, fim, inicio, inicio)

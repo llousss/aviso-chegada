@@ -345,6 +345,37 @@
         ['Vindo da tela Hoje ou do recibo', 'a tela abre no modo visita: da chegada −30 min à saída +30 min (ou até agora), e a frase fala da visita inteira.'],
       ],
     },
+    paradasVeiculo: {
+      titulo: 'Paradas do veículo',
+      texto: ['Histórico de onde o veículo ficou parado e por quanto tempo, pelo GPS do rastreador: até 31 dias de cada vez, '
+        + 'dos últimos 90. Parada = velocidade 0 por 5 min ou mais (a mesma regra da tela Posição).',
+        'Cada parada recebe um local. O que a tela usa, nesta ordem:'],
+      itens: [
+        ['Cliente', 'o veículo estava dentro da cerca de um cliente (o polígono do rastreador), ou a V2 tem uma visita dele '
+          + 'nesse horário. A etiqueta azul mostra a visita: operação, cliente e documento (a V2 guarda 7 dias).'],
+        ['Base', 'cerca ou endereço da própria transportadora.'],
+        ['Endereço cadastrado', 'fora de cerca, mas dentro do raio do endereço de alguém no cadastro de clientes. Pode ser '
+          + 'cliente sem cerca, fornecedor, posto ou a casa de um agregado: por isso fica em "Fora de cliente".'],
+        ['Fora', 'nenhum dos anteriores. O nome vem da referência do rastreador (o ponto conhecido mais perto, ou a rua e a '
+          + 'cidade) e, quando há, o cliente cadastrado mais perto (até 1,5 km) aparece como pista.'],
+        ['Motor ligado', 'nenhuma posição da parada estava com a ignição desligada.'],
+        ['Ver no mapa', 'abre a tela Posição com o trajeto desse horário.'],
+        ['Exportar Excel', 'planilha .xlsx com as paradas que estão na tela (respeita a parada mínima, a categoria, o local e a busca), em 3 abas: Paradas (uma linha por parada, com link para o mapa), Por local e Por dia. Durações em horas (somam no Excel).'],
+      ],
+      rodape: 'Toda consulta fica registrada (quem consultou qual placa e período): a posição do veículo é dado pessoal do motorista.',
+    },
+    paradasDias: {
+      titulo: 'Dia a dia',
+      texto: ['Cada linha é um dia, da meia-noite à meia-noite. Cada bloco é uma parada (do tamanho mínimo escolhido), com '
+        + 'a cor do local. Listrado = o rastreador ficou mais de 10 min sem mandar posição.',
+        'À direita, o tempo parado no dia. Passe o mouse para ver também quanto tempo rodou e ficou sem sinal; clique num '
+        + 'bloco para ir até a parada na lista.'],
+    },
+    paradasLocal: {
+      titulo: 'Onde ficou mais tempo',
+      texto: ['Soma das paradas por local (cerca, cliente, base ou referência do rastreador), da maior para a menor. Clique '
+        + 'num local para ver só as paradas dele; clique de novo para voltar a todas.'],
+    },
   };
 
   let pop = null;

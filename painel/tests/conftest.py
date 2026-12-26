@@ -30,10 +30,10 @@ AGORA = datetime(2026, 10, 5, 14, 0)
 
 def visita(id_, **kw):
     v = {
-        'ID': id_, 'MANIFESTO': '1-3-113400', 'COD_VEICULO': 'ABC-1D23', 'TIPO_OPERACAO': 'DESCARGA', 'COD_PAGADOR': None,
+        'ID': id_, 'MANIFESTO': '1-3-900100', 'COD_VEICULO': 'ABC-1D23', 'TIPO_OPERACAO': 'DESCARGA', 'COD_PAGADOR': None,
         'NOME_PAGADOR': None, 'COD_CLIENTE': 30006, 'NOME_CLIENTE': 'CLIENTE X', 'DATA_CHEGADA': datetime(2026, 10, 5, 9, 0),
         'DATA_SAIDA': None, 'ALERTA_CHEGADA': 'E', 'ALERTA_1H': 'E', 'ALERTA_2H': 'P', 'ALERTA_3H': 'P',
-        'ALERTA_SAIDA': 'P', 'DOCUMENTOS': 'CT-e: 213900', 'NOTAS_FISCAIS': '1234', 'NUM_OT': '6100',
+        'ALERTA_SAIDA': 'P', 'DOCUMENTOS': 'CT-e: 100010', 'NOTAS_FISCAIS': '1234', 'NUM_OT': '6100',
         'EMAIL_DESTINO': 'a@transportadora.exemplo;grupo-a@m.m', 'ANOTACAO': None, 'DATA_INCLUSAO': datetime(2026, 10, 5, 9, 2),
         'MINUTOS_CONTADOS': 90, 'INICIO_CONTAGEM': datetime(2026, 10, 5, 9, 0), 'CERCA_ABERTA': 1,
     }
@@ -92,6 +92,18 @@ class BancoFalso:
     def cerca_pontos(self, codcli):
         return self.dados.get('cerca_pontos', [])
 
+    def posicoes_periodo(self, codvei, inicio, fim):
+        self.chamadas.append(('posicoes_periodo', codvei, inicio, fim))
+        return self.dados.get('posicoes', [])
+
+    def visitas_placa(self, placa, inicio, fim):
+        self.chamadas.append(('visitas_placa', placa, inicio, fim))
+        return self.dados.get('visitas_placa', [])
+
+    def geo_todos(self):
+        self.chamadas.append(('geo_todos',))
+        return self.dados.get('geo', ([], [], []))
+
 
 def pergunta(id_, hora, id_visita=None, **kw):
     p = {
@@ -114,6 +126,7 @@ def falso(monkeypatch):
     monkeypatch.setattr(banco, 'Conexao', BancoFalso)
     app_mod._cache.clear()
     app_mod._cache_pos.clear()
+    app_mod._cache_geo.update(ate=0.0, loc=None)
     app_mod._falhas.clear()
     return BancoFalso
 

@@ -18,7 +18,7 @@ SAIDA = datetime(2026, 11, 20, 14, 30)
 def saida_v2(id_=1, **kw):
     v = {'ID': id_, 'MANIFESTO': '1-3-120000', 'COD_VEICULO': 'ABC-1D23', 'TIPO_OPERACAO': 'DESCARGA', 'COD_PAGADOR': None,
          'NOME_PAGADOR': None, 'COD_CLIENTE': 555, 'NOME_CLIENTE': 'CLIENTE DESTINO LTDA', 'DATA_CHEGADA': CHEGADA,
-         'DATA_SAIDA': SAIDA, 'DOCUMENTOS': 'CT-e: 213646, 213647', 'NOTAS_FISCAIS': '111, 222', 'NUM_OT': '5420251',
+         'DATA_SAIDA': SAIDA, 'DOCUMENTOS': 'CT-e: 100003, 100004', 'NOTAS_FISCAIS': '111, 222', 'NUM_OT': '8000001',
          'MINUTOS_CONTADOS': 390, 'ORIGEM_SAIDA': 'DOC', 'INICIO_CONTAGEM': CHEGADA}
     v.update(kw)
     return v
@@ -37,8 +37,8 @@ class ErpFalso:
     def __init__(self, saidas=(), docs=None):
         self.saidas = list(saidas)
         self.docs = docs if docs is not None else {
-            ('CTE', 213646): (cte(213646), [{'NOTA_FISCAL': '111', 'NUM_OT': '5420251', 'DESCRICAO_PRODUTO': 'PRODUTO X', 'PALLET': 0}]),
-            ('CTE', 213647): (cte(213647, frepes=500.0), [{'NOTA_FISCAL': '222', 'NUM_OT': '5420251', 'DESCRICAO_PRODUTO': 'PRODUTO X', 'PALLET': 0}]),
+            ('CTE', 100003): (cte(100003), [{'NOTA_FISCAL': '111', 'NUM_OT': '8000001', 'DESCRICAO_PRODUTO': 'PRODUTO X', 'PALLET': 0}]),
+            ('CTE', 100004): (cte(100004, frepes=500.0), [{'NOTA_FISCAL': '222', 'NUM_OT': '8000001', 'DESCRICAO_PRODUTO': 'PRODUTO X', 'PALLET': 0}]),
         }
         self.pedidos = []
 
@@ -93,8 +93,8 @@ def test_consultas_novas_sao_select_com_nolock():
 
 # --- documentos e captura ---
 def test_numeros_documentos():
-    assert cobrancas.numeros_documentos('CT-e: 212475, 212476 - OST: 10742') == [
-        ('CTE', 212475), ('CTE', 212476), ('OST', 10742)]
+    assert cobrancas.numeros_documentos('CT-e: 100001, 100002 - OST: 20001') == [
+        ('CTE', 100001), ('CTE', 100002), ('OST', 20001)]
     assert cobrancas.numeros_documentos(None) == []
 
 
@@ -105,8 +105,8 @@ def test_captura_uma_vez_e_junta_os_documentos():
     c = cobrancas._obter(cobrancas.listar('todas')['cobrancas'][0]['id'])
     assert c['status'] == 'pendente' and c['codpag'] == 900 and c['pagador'] == 'ALFA SA'
     e = json.loads(c['erp'])
-    assert e['doc_type'] == 'CTE' and e['base']['NUM_CTE'] == '213646, 213647'
-    assert e['base']['FRETE_PESO'] == 1500.0 and e['item']['NOTA_FISCAL'] == '111, 222' and e['item']['NUM_OT'] == '5420251'
+    assert e['doc_type'] == 'CTE' and e['base']['NUM_CTE'] == '100003, 100004'
+    assert e['base']['FRETE_PESO'] == 1500.0 and e['item']['NOTA_FISCAL'] == '111, 222' and e['item']['NUM_OT'] == '8000001'
 
 
 def test_captura_respeita_cobranca_desde(monkeypatch):
@@ -158,8 +158,8 @@ def test_pernoite_pelo_frete_peso_da_visita():
 
 
 def test_ost_pede_aliquota():
-    docs = {('OST', 10742): ({**cte(None), 'CODIGO': 10742, 'SERIE_OS': 'A1'}, [])}
-    id_ = _uma(saida_v2(DOCUMENTOS='OST: 10742'), docs=docs)
+    docs = {('OST', 20001): ({**cte(None), 'CODIGO': 20001, 'SERIE_OS': 'A1'}, [])}
+    id_ = _uma(saida_v2(DOCUMENTOS='OST: 20001'), docs=docs)
     cob = cobrancas._obter(id_)
     assert any('alíquota' in p for p in cobrancas.calcular(cob)['pendencias'])
     cobrancas.salvar_ajustes(id_, {'aliquota': '2'}, 'ana')
@@ -186,13 +186,13 @@ def test_validar_congela_a_planilha_no_modelo_do_estadia(dados):
     cobrancas.validar(id_, 'ana')
     c = cobrancas._obter(id_)
     assert c['status'] == 'validada' and c['total'] == round(round(3.5 * 95.0, 2) / 0.88, 2)
-    assert c['planilha'] == 'Estadias CLIENTE DESTINO LTDA - CTE - 5420251.xlsx'
+    assert c['planilha'] == 'Estadias CLIENTE DESTINO LTDA - CTE - 8000001.xlsx'
     nome, conteudo, rascunho = cobrancas.arquivo_planilha(id_)
     assert not rascunho and (dados / 'dados' / 'planilhas' / f'{id_}.xlsx').exists()
     ws = load_workbook(io.BytesIO(conteudo)).active
     assert ws['B3'].value == '111, 222' and ws['E3'].value == 'ABC1D23'
     assert ws['R3'].value == '20/11/2026' and ws['S3'].value == '08:00' and ws['U3'].value == '14:30'
-    assert ws['AB3'].value == '111, 222 / 213646, 213647'
+    assert ws['AB3'].value == '111, 222 / 100003, 100004'
     with pytest.raises(cobrancas.Recusado):
         cobrancas.salvar_ajustes(id_, {'taxa_hora': '1'}, 'ana')
     cobrancas.desfazer_validacao(id_, 'ana')
@@ -351,7 +351,7 @@ def test_aviso_de_pernoite_curto_no_inicio():
 
 
 def test_busca_e_milhar_e_varios_pagadores():
-    docs = {('CTE', 213646): (cte(213646), []), ('CTE', 213647): (cte(213647, codpag=30002, PAG_NOME='EPSILON'), [])}
+    docs = {('CTE', 100003): (cte(100003), []), ('CTE', 100004): (cte(100004, codpag=30002, PAG_NOME='EPSILON'), [])}
     id_ = _uma(docs=docs, taxa=None)
     c = cobrancas._obter(id_)
     assert c['codpag'] == 900
@@ -402,13 +402,13 @@ def test_pausas_de_domingo():
 
 
 def _docs_programados(entrega, coleta=None):
-    return {('CTE', 213646): (cte(213646, ENTREGA_PROG=entrega, COLETA_PROG=coleta, PROGRAMACAO='1-115906'),
-                              [{'NOTA_FISCAL': '111', 'NUM_OT': '5420251', 'DESCRICAO_PRODUTO': 'PRODUTO X', 'PALLET': 0}])}
+    return {('CTE', 100003): (cte(100003, ENTREGA_PROG=entrega, COLETA_PROG=coleta, PROGRAMACAO='1-700001'),
+                              [{'NOTA_FISCAL': '111', 'NUM_OT': '8000001', 'DESCRICAO_PRODUTO': 'PRODUTO X', 'PALLET': 0}])}
 
 
 def test_chegada_entre_5_e_8_conta_das_8():
     chegada = datetime(2026, 11, 19, 5, 45)
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=chegada, DATA_SAIDA=datetime(2026, 11, 19, 12, 46),
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=chegada, DATA_SAIDA=datetime(2026, 11, 19, 12, 46),
                         INICIO_CONTAGEM=datetime(2026, 11, 19, 8, 0)), docs=_docs_programados(None))
     calc = cobrancas.calcular(cobrancas._obter(id_))
     # 08:00-12:46 = 4h46 → 1,767 h; sem o pernoite das 05:45
@@ -423,7 +423,7 @@ def test_chegada_entre_5_e_8_conta_das_8():
 def test_fim_de_semana_sem_entrega_programada_e_pausa():
     saida = datetime(2026, 11, 23, 12, 0)
     # entrega programada para segunda: conta de segunda 08:00 a 12:00 = 4 h → 1 h
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=SAB, DATA_SAIDA=saida, INICIO_CONTAGEM=SAB),
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=SAB, DATA_SAIDA=saida, INICIO_CONTAGEM=SAB),
                docs=_docs_programados(datetime(2026, 11, 23, 18, 0)))
     calc = cobrancas.calcular(cobrancas._obter(id_))
     assert calc['contagem']['descarga']['inicio'] == '2026-11-23 08:00:00'
@@ -432,7 +432,7 @@ def test_fim_de_semana_sem_entrega_programada_e_pausa():
 
 def test_fim_de_semana_com_entrega_programada_conta_e_pausa_o_domingo():
     saida = datetime(2026, 11, 23, 12, 0)
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=SAB, DATA_SAIDA=saida, INICIO_CONTAGEM=SAB),
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=SAB, DATA_SAIDA=saida, INICIO_CONTAGEM=SAB),
                docs=_docs_programados(datetime(2026, 11, 21, 9, 0)))
     calc = cobrancas.calcular(cobrancas._obter(id_))
     # sáb 10-22 (12 h − 3 = 9 h) + pernoite sáb 22-24 + domingo não conta + seg 08-12 (4 h)
@@ -508,7 +508,7 @@ def test_completar_usa_os_documentos_corrigidos():
     erp = ErpFalso([saida_v2(INICIO_CONTAGEM=None)])
     cobrancas.capturar(erp, agora=datetime(2026, 11, 21, 9, 0))
     id_ = cobrancas.listar('todas')['cobrancas'][0]['id']
-    cobrancas.recarregar_erp(erp, id_, 'ana', 'CT-e: 213647')
+    cobrancas.recarregar_erp(erp, id_, 'ana', 'CT-e: 100004')
     with cobrancas.closing(cobrancas._conectar()) as conn, conn:  # simula erp gravado antes de 24/11
         e = json.loads(cobrancas._obter(id_)['erp'])
         e.pop('tem_programacao')
@@ -516,12 +516,12 @@ def test_completar_usa_os_documentos_corrigidos():
     erp.saidas = [saida_v2()]
     cobrancas.capturar(erp, agora=datetime(2026, 11, 21, 9, 10))
     e = json.loads(cobrancas._obter(id_)['erp'])
-    assert e['tem_programacao'] and [d['numero'] for d in e['documentos']] == [213647]
+    assert e['tem_programacao'] and [d['numero'] for d in e['documentos']] == [100004]
 
 
 # --- clientes com vários códigos e taxa por tipo de veículo (24/11) ---
 def _docs_veiculo(codfro, frota, placa2=None):
-    return {('CTE', 213646): (cte(213646, codpag=30003, PAG_NOME='BETA SA', PLACA='GHI3J45', PLACA_REBOQUE=placa2,
+    return {('CTE', 100003): (cte(100003, codpag=30003, PAG_NOME='BETA SA', PLACA='GHI3J45', PLACA_REBOQUE=placa2,
                                   COD_FROTA=codfro, FROTA=frota),
                               [{'NOTA_FISCAL': '111', 'NUM_OT': '1', 'DESCRICAO_PRODUTO': 'X', 'PALLET': 0}])}
 
@@ -537,7 +537,7 @@ def test_taxa_por_tipo_de_veiculo_pela_frota():
     casos = [(5, 'CAMINHAO TRUCK', None, 'truck', 85), (4, 'CAVALO MECANICO', 'JKL4M56', 'carreta', 100),
              (6, 'CAMINHAO TOCO', None, 'toco', 70), (5, 'CAMINHAO TRUCK', 'MNO5P67', 'truck', 85)]
     for i, (codfro, frota, placa2, tipo, taxa) in enumerate(casos):
-        erp = ErpFalso([saida_v2(i, DOCUMENTOS='CT-e: 213646', COD_VEICULO=f'AAA-{i}')], _docs_veiculo(codfro, frota, placa2))
+        erp = ErpFalso([saida_v2(i, DOCUMENTOS='CT-e: 100003', COD_VEICULO=f'AAA-{i}')], _docs_veiculo(codfro, frota, placa2))
         cobrancas.capturar(erp, agora=datetime(2026, 11, 21, 9, 0))
     vistos = 0
     for c in cobrancas.listar('todas')['cobrancas']:
@@ -552,7 +552,7 @@ def test_taxa_por_tipo_de_veiculo_pela_frota():
 
 def test_frota_sem_tipo_pede_escolha_e_ajuste_resolve():
     _beta()
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646'), taxa=None, docs=_docs_veiculo(17, 'VUC'))
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003'), taxa=None, docs=_docs_veiculo(17, 'VUC'))
     calc = cobrancas.calcular(cobrancas._obter(id_))
     assert any('tipo não foi identificado' in p for p in calc['pendencias'])
     cobrancas.salvar_ajustes(id_, {'tipo_veiculo': 'toco'}, 'ana')
@@ -656,7 +656,7 @@ def test_chave_empresa_junta_filiais():
 
 
 def test_bloqueios_agrupam_por_empresa_e_somem_com_o_cadastro():
-    erp = ErpFalso([saida_v2(1), saida_v2(2, COD_VEICULO='XYZ-9K88', DOCUMENTOS='CT-e: 213647')])
+    erp = ErpFalso([saida_v2(1), saida_v2(2, COD_VEICULO='XYZ-9K88', DOCUMENTOS='CT-e: 100004')])
     assert cobrancas.capturar(erp, agora=datetime(2026, 11, 21, 9, 0)) == 2
     b = cobrancas.bloqueios()
     assert b['total'] == 2 and len(b['grupos']) == 1
@@ -758,7 +758,7 @@ def test_p33_e_fim_de_semana_nao_conflitam():
 
 def test_cobranca_com_o_inicio_da_programada():
     saida = datetime(2026, 11, 25, 14, 0)
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=TER_NOITE, DATA_SAIDA=saida, INICIO_CONTAGEM=QUA_8,
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=TER_NOITE, DATA_SAIDA=saida, INICIO_CONTAGEM=QUA_8,
                         DATA_PROGRAMADA=QUA_9, PELA_PROGRAMADA=True), docs=_docs_programados(QUA_9))
     cob = cobrancas._obter(id_)
     assert cob['data_programada'] == '2026-11-25 09:00:00'
@@ -775,7 +775,7 @@ def test_cobranca_com_o_inicio_da_programada():
 
 def test_coleta_programada_no_motivo_da_carga():
     saida = datetime(2026, 11, 25, 12, 0)
-    id_ = _uma(saida_v2(TIPO_OPERACAO='CARGA', DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=TER_NOITE, DATA_SAIDA=saida,
+    id_ = _uma(saida_v2(TIPO_OPERACAO='CARGA', DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=TER_NOITE, DATA_SAIDA=saida,
                         INICIO_CONTAGEM=QUA_8, DATA_PROGRAMADA=QUA_9, PELA_PROGRAMADA=True),
                docs=_docs_programados(None, coleta=QUA_9))
     c = cobrancas.calcular(cobrancas._obter(id_))['contagem']['carga']
@@ -804,7 +804,7 @@ def test_chegada_a_mao_pergunta_com_a_programada():
     _FnProgramada.perguntas = []
     saida = datetime(2026, 11, 25, 14, 0)
     # sem a programada da V2 (capturada antes do SQL da P33): vai a mais cedo dos documentos no ERP
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=datetime(2026, 11, 25, 7, 0), DATA_SAIDA=saida,
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=datetime(2026, 11, 25, 7, 0), DATA_SAIDA=saida,
                         INICIO_CONTAGEM=QUA_8), docs=_docs_programados(QUA_9))
     cobrancas.salvar_ajustes(id_, {'chegada': '2026-11-24T19:38'}, 'ana', _FnProgramada)
     assert _FnProgramada.perguntas == [(TER_NOITE, saida, QUA_9)]
@@ -816,7 +816,7 @@ def test_chegada_a_mao_usa_a_programada_gravada_pela_v2():
     _FnProgramada.perguntas = []
     saida = datetime(2026, 11, 26, 14, 0)
     qui_9 = datetime(2026, 11, 26, 9, 0)
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=datetime(2026, 11, 25, 19, 0), DATA_SAIDA=saida,
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=datetime(2026, 11, 25, 19, 0), DATA_SAIDA=saida,
                         INICIO_CONTAGEM=datetime(2026, 11, 26, 8, 0), DATA_PROGRAMADA=qui_9, PELA_PROGRAMADA=True),
                docs=_docs_programados(datetime(2026, 11, 27, 9, 0)))
     cobrancas.salvar_ajustes(id_, {'chegada': '2026-11-25T20:00'}, 'ana', _FnProgramada)
@@ -844,7 +844,7 @@ def test_fim_de_semana_usa_a_programada_da_v2_sem_programacao_no_erp():
 def test_chegada_a_mao_pergunta_de_novo_quando_a_programada_muda():
     _FnProgramada.perguntas = []
     saida = datetime(2026, 11, 26, 14, 0)
-    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 213646', DATA_CHEGADA=datetime(2026, 11, 25, 7, 0), DATA_SAIDA=saida,
+    id_ = _uma(saida_v2(DOCUMENTOS='CT-e: 100003', DATA_CHEGADA=datetime(2026, 11, 25, 7, 0), DATA_SAIDA=saida,
                         INICIO_CONTAGEM=QUA_8), docs=_docs_programados(QUA_9))
     cobrancas.salvar_ajustes(id_, {'chegada': '2026-11-24T19:38'}, 'ana', _FnProgramada)
     # salvar de novo sem mudar nada não pergunta ao banco

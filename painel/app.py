@@ -39,6 +39,7 @@ import tendencias  # noqa: E402
 import banco  # noqa: E402
 import cobrancas  # noqa: E402
 import envio  # noqa: E402
+import paradas  # noqa: E402
 import posicoes  # noqa: E402
 
 PORTA_PADRAO = 8000
@@ -206,6 +207,11 @@ def pagina_posicao():
     return render_template('posicao.html', usuario=session['usuario'], pagina='posicao')
 
 
+@app.get('/paradas')
+def pagina_paradas():
+    return render_template('paradas.html', usuario=session['usuario'], pagina='paradas')
+
+
 def _dia_pedido(texto, hoje):
     """Data pedida (YYYY-MM-DD) dentro dos últimos DIAS_HISTORICO dias; vazio = hoje."""
     if not texto:
@@ -366,6 +372,107 @@ def api_posicoes():
         while len(_cache_pos) > 200:  # teto: um usuário não enche a memória com janelas diferentes
             _cache_pos.pop(next(iter(_cache_pos)))
     return jsonify(dados)
+
+
+CACHE_GEO = 3600  # s: cercas e coordenadas de clientes quase não mudam
+_cache_geo = {'ate': 0.0, 'loc': None}
+_cache_geo_lock = threading.Lock()
+
+
+def _localizador(c):
+    """Cercas + clientes com coordenada, lidos do banco no máximo uma vez por hora."""
+    with _cache_geo_lock:
+        if _cache_geo['loc'] is not None and time.monotonic() <= _cache_geo['ate']:
+            return _cache_geo['loc']
+    # lido fora do lock: banco lento numa consulta não prende as outras (no pior caso, duas leituras iguais)
+    loc = paradas.Localizador(*c.geo_todos())
+    with _cache_geo_lock:
+        _cache_geo.update(loc=loc, ate=time.monotonic() + CACHE_GEO)
+    return loc
+
+
+def _data(texto, campo):
+    try:
+        return datetime.strptime(texto or '', '%Y-%m-%d')
+    except ValueError:
+        abort(400, description=f'{campo} inválida.')
+
+
+def _paradas_do_periodo(placa, texto_de, texto_ate, acao):
+    """Dados de /api/paradas (validação, log por usuário e cache comuns à tela e à planilha). Pode levantar
+    banco.ErroBanco."""
+    cod = posicoes.codvei(placa)
+    if not cod:
+        abort(400, description='Placa inválida.')
+    de = _data(texto_de, 'Data inicial')
+    ate = _data(texto_ate, 'Data final')
+    if ate < de:
+        abort(400, description='A data final precisa ser igual ou depois da inicial.')
+    inicio, fim = de, ate + timedelta(days=1)
+    if fim - inicio > paradas.PERIODO_MAXIMO:
+        abort(400, description='Escolha um período de no máximo 31 dias.')
+
+    # posição do motorista é dado pessoal: toda consulta e toda planilha ficam no log com o usuário
+    log.info('Paradas: %s %s %s de %s a %s', session['usuario'], acao, cod, de.date(), ate.date())
+    chave = ('paradas', cod, inicio, fim)
+    with _cache_pos_lock:
+        guardado = _cache_pos.get(chave)
+        if guardado and time.monotonic() < guardado[0]:
+            return guardado[1]
+    with banco.Conexao() as c:
+        agora, _ = c.agora()
+        if inicio > agora or inicio < agora - HISTORICO_POSICOES:
+            abort(400, description='Escolha um período dos últimos 90 dias, até hoje.')
+        fim_consulta = min(fim, agora)
+        linhas = c.posicoes_periodo(cod, inicio, fim_consulta)
+        visitas = c.visitas_placa(posicoes.placa_exibicao(cod), inicio, fim_consulta)
+        geo = _localizador(c)
+    dados = paradas.montar(cod, inicio, fim, agora, linhas, geo, visitas)
+    validade = 300 if fim < agora - timedelta(minutes=10) else 60
+    with _cache_pos_lock:
+        _cache_pos[chave] = (time.monotonic() + validade, dados)
+        while len(_cache_pos) > 200:
+            _cache_pos.pop(next(iter(_cache_pos)))
+    return dados
+
+
+@app.get('/api/paradas')
+def api_paradas():
+    """Histórico de paradas de um veículo, de um dia a outro (até 31 dias): onde e quanto tempo ficou parado."""
+    try:
+        return jsonify(_paradas_do_periodo(request.args.get('placa'), request.args.get('de'), request.args.get('ate'),
+                                           'consultou'))
+    except banco.ErroBanco as e:
+        return jsonify(erro=str(e)), 503
+
+
+@app.post('/api/paradas/planilha')
+def api_paradas_planilha():
+    """Planilha Excel das paradas que estão na tela (com os filtros). A tela manda o início de cada parada em minutos
+    desde o começo do período (cabe no limite do corpo mesmo com mil paradas); o servidor relê os dados (do cache) e
+    monta o arquivo, então nada do que vai na planilha vem do navegador, fora o texto do filtro, só para o cabeçalho."""
+    corpo = _corpo()
+    itens, minimo, filtro = corpo.get('inicios'), corpo.get('minimo'), corpo.get('filtro') or ''
+    if (not isinstance(itens, list) or not itens or len(itens) > 5000
+            or not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 31 * 1440 for x in itens)):
+        abort(400, description='Nenhuma parada para a planilha.')
+    if minimo not in (5, 15, 30, 60, 180) or not isinstance(filtro, str):
+        abort(400, description='Pedido inválido.')
+    try:
+        dados = _paradas_do_periodo(corpo.get('placa'), corpo.get('de'), corpo.get('ate'), 'baixou a planilha de')
+    except banco.ErroBanco as e:
+        return jsonify(erro=str(e)), 503
+    inicio = datetime.fromisoformat(dados['inicio'])
+    pedidos = set(itens)
+    indices = [i for i, p in enumerate(dados['paradas'])
+               if int((datetime.fromisoformat(p['de']) - inicio).total_seconds() // 60) in pedidos]
+    if len(indices) != len(pedidos):
+        return jsonify(erro='As paradas mudaram desde que a tela foi carregada. Clique em "Ver paradas" e baixe de novo.'), 409
+    conteudo = paradas.planilha(dados, indices, minimo, re.sub(r'\s+', ' ', filtro)[:200].strip(), session['usuario'],
+                                datetime.fromisoformat(dados['agora']))
+    nome = f"paradas_{dados['placa']}_{corpo['de']}_a_{corpo['ate']}.xlsx"
+    return send_file(io.BytesIO(conteudo), as_attachment=True, download_name=nome, max_age=0,
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 @app.get('/email/<int:id_email>')

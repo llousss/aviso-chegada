@@ -1,0 +1,96 @@
+{% extends 'casca.html' %}
+{% block titulo %}Paradas do veículo · Auditoria de alertas{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='paradas.css') }}">{% endblock %}
+{% block titulo_pagina %}Paradas do veículo{% endblock %}
+{% block subtitulo %}Onde e por quanto tempo o veículo ficou parado, dia a dia: cliente, base ou fora{% endblock %}
+{% block acoes %}
+<button type="button" class="botao pequeno" id="pr-link" disabled>Copiar link</button>
+<button type="button" class="botao pequeno primario" id="pr-excel" disabled>Exportar Excel</button>
+<button type="button" class="ajuda" data-ajuda="paradasVeiculo">?</button>
+{% endblock %}
+{% block pagina %}
+<main class="conteudo paradas" data-csrf="{{ csrf_token() }}">
+  <p class="erro-geral" id="erro" role="alert" hidden></p>
+  <form class="caixa pr-consulta" id="pr-form" novalidate>
+    <div class="cob-campo pr-placa">
+      <label for="pr-placa">Placa</label>
+      <input id="pr-placa" list="pr-placas" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-1D23" required>
+      <datalist id="pr-placas"></datalist>
+    </div>
+    <div class="cob-campo pr-periodo">
+      <span class="pr-rotulo" id="pr-periodo-rotulo">Período</span>
+      <div class="segmentado" role="group" aria-labelledby="pr-periodo-rotulo" id="pr-periodos">
+        <button type="button" data-dias="1" aria-pressed="false">Hoje</button>
+        <button type="button" data-dias="7" aria-pressed="true">7 dias</button>
+        <button type="button" data-dias="15" aria-pressed="false">15 dias</button>
+        <button type="button" data-dias="31" aria-pressed="false">31 dias</button>
+        <button type="button" data-dias="0" aria-pressed="false">Escolher</button>
+      </div>
+    </div>
+    <div class="pr-datas" id="pr-datas" hidden>
+      <div class="cob-campo"><label for="pr-de">De</label><input id="pr-de" type="date"></div>
+      <div class="cob-campo"><label for="pr-ate">Até</label><input id="pr-ate" type="date"></div>
+    </div>
+    <div class="pr-acoes">
+      <button type="submit" class="botao primario">Ver paradas</button>
+    </div>
+    <p class="p-erro" id="pr-erro" role="alert" hidden></p>
+  </form>
+
+  <p class="cob-dica" id="pr-dica">Digite a placa para ver o histórico de paradas (até 31 dias de cada vez, dos últimos 90).</p>
+
+  <div class="pr-resultado" id="pr-resultado" hidden>
+    <section class="caixa pr-cabecalho" id="pr-cabecalho" aria-live="polite"></section>
+
+    <section class="indicadores" aria-label="Resumo do período">
+      <button type="button" class="indicador" data-cat=""><span class="i-rotulo">Tempo parado</span><span class="i-valor"><strong id="pr-total"></strong></span><span class="i-sub" id="pr-total-sub"></span></button>
+      <button type="button" class="indicador" data-cat="cliente"><span class="i-rotulo"><i class="pr-ponto" data-cat="cliente"></i>Em cliente</span><span class="i-valor"><strong id="pr-cliente"></strong></span><span class="i-sub" id="pr-cliente-sub"></span></button>
+      <button type="button" class="indicador" data-cat="base"><span class="i-rotulo"><i class="pr-ponto" data-cat="base"></i>Na base</span><span class="i-valor"><strong id="pr-base"></strong></span><span class="i-sub" id="pr-base-sub"></span></button>
+      <button type="button" class="indicador" data-cat="fora"><span class="i-rotulo"><i class="pr-ponto" data-cat="fora"></i>Fora de cliente</span><span class="i-valor"><strong id="pr-fora"></strong></span><span class="i-sub" id="pr-fora-sub"></span></button>
+    </section>
+
+    <div class="filtros pr-filtros">
+      <span class="sub" id="pr-minimo-rotulo">Parada de pelo menos</span>
+      <div class="segmentado pequeno" role="group" aria-labelledby="pr-minimo-rotulo" id="pr-minimos">
+        <button type="button" data-min="5" aria-pressed="false">5 min</button>
+        <button type="button" data-min="15" aria-pressed="true">15 min</button>
+        <button type="button" data-min="30" aria-pressed="false">30 min</button>
+        <button type="button" data-min="60" aria-pressed="false">1 h</button>
+        <button type="button" data-min="180" aria-pressed="false">3 h</button>
+      </div>
+      <input type="search" id="pr-busca" placeholder="Filtrar por local, cliente, cidade ou documento" aria-label="Filtrar paradas">
+      <span class="pr-filtro-ativo" id="pr-filtro-ativo" hidden></span>
+    </div>
+
+    <div class="pr-grade">
+      <section class="caixa" aria-labelledby="pr-dias-titulo">
+        <div class="caixa-cab">
+          <h2 id="pr-dias-titulo">Dia a dia</h2>
+          <span class="dir"><span class="pr-legenda" aria-hidden="true"><span><i class="pr-ponto" data-cat="cliente"></i>cliente</span><span><i class="pr-ponto" data-cat="cadastro"></i>endereço cadastrado</span><span><i class="pr-ponto" data-cat="base"></i>base</span><span><i class="pr-ponto" data-cat="fora"></i>fora</span><span><i class="pr-ponto" data-cat="sem_sinal"></i>sem sinal</span></span><button type="button" class="ajuda" data-ajuda="paradasDias">?</button></span>
+        </div>
+        <div class="pr-dias" id="pr-dias"></div>
+      </section>
+      <section class="caixa" aria-labelledby="pr-locais-titulo">
+        <div class="caixa-cab">
+          <h2 id="pr-locais-titulo">Onde ficou mais tempo</h2>
+          <span class="dir"><button type="button" class="ajuda" data-ajuda="paradasLocal">?</button></span>
+        </div>
+        <ol class="pr-locais" id="pr-locais"></ol>
+      </section>
+    </div>
+
+    <section class="caixa" aria-labelledby="pr-lista-titulo">
+      <div class="caixa-cab">
+        <h2 id="pr-lista-titulo">Paradas</h2>
+        <span class="dir" id="pr-lista-nota"></span>
+      </div>
+      <div class="pr-lista" id="pr-lista"></div>
+    </section>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='ajuda.js') }}"></script>
+<script src="{{ url_for('static', filename='paradas.js') }}"></script>
+{% endblock %}

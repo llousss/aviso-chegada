@@ -625,7 +625,7 @@
   function formDocumentos(d) {
     const c = d.cobranca;
     if (c.status !== 'pendente') return null;
-    const input = el('input', { name: 'documentos', value: c.documentos || '', placeholder: 'CT-e: 213646, 213647 - OST: 10742' });
+    const input = el('input', { name: 'documentos', value: c.documentos || '', placeholder: 'CT-e: 100003, 100004 - OST: 20001' });
     const form = el('form', { class: 'cob-docs' },
       campo('Documentos lidos no ERP', input, 'Corrija se a V2 registrou o documento errado ou nenhum, e recarregue.'),
       el('button', { type: 'submit', class: 'botao', text: 'Recarregar do ERP' }));

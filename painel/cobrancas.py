@@ -169,7 +169,7 @@ _RE_DOCS = {'CTE': re.compile(r'CT-e:\s*([\d,\s]+)', re.I), 'OST': re.compile(r'
 
 
 def numeros_documentos(texto):
-    """'CT-e: 212475, 212476 - OST: 10742' → [('CTE', 212475), ('CTE', 212476), ('OST', 10742)]."""
+    """'CT-e: 100001, 100002 - OST: 20001' → [('CTE', 100001), ('CTE', 100002), ('OST', 20001)]."""
     docs = []
     for tipo, rx in _RE_DOCS.items():
         for m in rx.finditer(texto or ''):
@@ -346,7 +346,7 @@ def recarregar_erp(conexao, id_, usuario, documentos=None):
         raise Recusado('Só dá para recarregar uma cobrança aguardando validação.')
     texto = (documentos or '').strip() or cob['documentos']
     if documentos and not numeros_documentos(texto):
-        raise Recusado('Informe os documentos como "CT-e: 213646, 213647" ou "OST: 10742".')
+        raise Recusado('Informe os documentos como "CT-e: 100003, 100004" ou "OST: 20001".')
     erp, erro = ler_erp(conexao, texto)
     codpag, pagador = cob['codpag'], cob['pagador']
     if erp and erp['pagadores'] and (len(erp['pagadores']) == 1 or not codpag):
