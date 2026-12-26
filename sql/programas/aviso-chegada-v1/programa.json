@@ -1,0 +1,37 @@
+{
+  "id": "aviso-chegada-v1",
+  "nome": "Aviso de chegada (V1)",
+  "descricao": "Primeira versão, só com a chegada e as horas de espera. Mantida para comparação.",
+  "situacao": "producao",
+  "banco": "ERP",
+  "sistema_relacionado": null,
+  "objetos": [
+    {
+      "tipo": "tabela",
+      "nome": "dbo.CONTROLE_AVISO_CHEGADA",
+      "script": {
+        "caminho": "sql/01_controle_aviso_chegada.sql"
+      },
+      "observacao": ""
+    },
+    {
+      "tipo": "procedure",
+      "nome": "dbo.SP_AVISO_CHEGADA",
+      "script": {
+        "caminho": "sql/02_sp_aviso_chegada.sql"
+      },
+      "observacao": ""
+    },
+    {
+      "tipo": "job",
+      "nome": "JOB_AVISO_CHEGADA",
+      "script": {
+        "caminho": "sql/03_job_aviso_chegada.sql"
+      },
+      "observacao": ""
+    }
+  ],
+  "anexos": [],
+  "observacoes": "",
+  "atualizado_em": "2026-12-25T10:00:00-03:00"
+}

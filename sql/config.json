@@ -1,0 +1,10 @@
+{
+  "banco": "ERP",
+  "padroes_descoberta": [
+    "%AVISO_CHEGADA%",
+    "%AVISO_V2%"
+  ],
+  "ignorar": [
+    "VW_ENTREGAS%"
+  ]
+}

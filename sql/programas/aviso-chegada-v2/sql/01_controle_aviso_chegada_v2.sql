@@ -5,7 +5,7 @@
 -- FILIAL_MANIF/SERIE_MANIF/NUM_MANIF/COD_CLIENTE + EMAIL_DESTINO/NOME_CLIENTE/NOTAS_FISCAIS/NUM_OT/NOME_PAGADOR/
 -- ANOTACAO: guardam o grupo da chegada, porque na saída o veículo já saiu do filtro da view e o
 -- e-mail de saída precisa ir para os mesmos destinatários, com as mesmas NFs.
--- DOCUMENTOS (rev. F1/F2): número dos CT-es/OSTs do grupo ("CT-e: 212475 - OST: 10742") para o e-mail
+-- DOCUMENTOS (rev. F1/F2): número dos CT-es/OSTs do grupo ("CT-e: 100001 - OST: 20001") para o e-mail
 -- de saída. Se a tabela já existir, só acrescenta a coluna. Rodar ANTES do 02.
 
 
@@ -35,7 +35,7 @@ BEGIN
         [NUM_OT]         VARCHAR(MAX) NULL,
         [NOME_PAGADOR]   VARCHAR(200) NULL,
         [ANOTACAO]       VARCHAR(MAX) NULL,   -- trecho HTML de validação/aviso (contatos que receberiam)
-        [DATA_INCLUSAO]         DATETIME CONSTRAINT DF_CNR_V2_DATINC DEFAULT GETDATE()
+        [DATA_INCLUSAO]         DATETIME CONSTRAINT DF_CNR_V2_DATA_INCLUSAO DEFAULT GETDATE()
     );
 
     -- indice de flags produção (IX_CONTROLE_RAIO_STATUS)
@@ -54,6 +54,36 @@ GO
 
 IF COL_LENGTH('dbo.CONTROLE_AVISO_CHEGADA_V2', 'DOCUMENTOS') IS NULL
     ALTER TABLE [dbo].[CONTROLE_AVISO_CHEGADA_V2] ADD [DOCUMENTOS] VARCHAR(MAX) NULL;
+GO
+
+-- ORIGEM_SAIDA (P23): de onde veio a DATA_SAIDA — 'DOC' (SAIDA_COLETA/SAIDA_ENTREGA do CT-e/OST), 'VIEW', 'GPS'
+-- (rastreador, POSICOES_RASTREADOR), 'SEM_SINAL' (P32: última posição dentro antes de um buraco de sinal do rastreador) ou
+-- 'DUPLICADA' (mesma visita encerrada em outro registro). Só para auditoria.
+IF COL_LENGTH('dbo.CONTROLE_AVISO_CHEGADA_V2', 'ORIGEM_SAIDA') IS NULL
+    ALTER TABLE [dbo].[CONTROLE_AVISO_CHEGADA_V2] ADD [ORIGEM_SAIDA] VARCHAR(10) NULL;
+GO
+
+-- ID_PERGUNTA (P24): pergunta ao motorista pelo WhatsApp às 3 h (PERGUNTA_MOTORISTA_V2, sql/05). Os grupos da mesma
+-- visita apontam para a mesma pergunta. ALERTA_3H ganha 'W' (esperando a resposta), 'R' (motorista respondeu SIM: sem e-mail
+-- de 3 h) e 'N' (liberado mas o veículo já tinha saído); ALERTA_SAIDA ganha 'R' (SIM: sem e-mail de saída/cobrança).
+IF COL_LENGTH('dbo.CONTROLE_AVISO_CHEGADA_V2', 'ID_PERGUNTA') IS NULL
+    ALTER TABLE [dbo].[CONTROLE_AVISO_CHEGADA_V2] ADD [ID_PERGUNTA] INT NULL;
+GO
+
+-- DATA_PROGRAMADA (P33): entrega (descarga, PROGRAMACOES_CARGA.DATA_ENTREGA_PROG) ou coleta (carga, PROGRAMACOES_CARGA.DATA_COLETA_PROG) programada mais cedo
+-- dos documentos da visita, pela VW_ENTREGAS. A SP grava enquanto o veículo está no cliente e usa na contagem:
+-- chegada num dia anterior ao programado só conta a partir das 08:00 do dia programado (FN_MINUTOS_CONTADOS_V2).
+-- NULL = sem programação (regra de antes).
+IF COL_LENGTH('dbo.CONTROLE_AVISO_CHEGADA_V2', 'DATA_PROGRAMADA') IS NULL
+    ALTER TABLE [dbo].[CONTROLE_AVISO_CHEGADA_V2] ADD [DATA_PROGRAMADA] DATETIME NULL;
+GO
+
+-- índice da pergunta: a SP V2 e a SP_AVISO_V2_PERGUNTAS_ABERTAS ligam controle × pergunta por esta
+-- coluna a cada execução. Índice comum (não filtrado: filtrado exigiria SET options certos em toda sessão que grava).
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_CONTROLE_RAIO_V2_PERGUNTA'
+               AND object_id = OBJECT_ID(N'[dbo].[CONTROLE_AVISO_CHEGADA_V2]'))
+    CREATE NONCLUSTERED INDEX IX_CONTROLE_RAIO_V2_PERGUNTA
+        ON [dbo].[CONTROLE_AVISO_CHEGADA_V2] (ID_PERGUNTA) INCLUDE (ALERTA_3H, ALERTA_SAIDA);
 GO
 
 -- saída: só quem já teve chegada e ainda não teve saída

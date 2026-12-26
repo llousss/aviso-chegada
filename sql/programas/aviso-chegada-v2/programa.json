@@ -1,0 +1,101 @@
+{
+  "id": "aviso-chegada-v2",
+  "nome": "Aviso de chegada e saída (V2)",
+  "descricao": "Avisa a chegada, cada hora de espera e a saída do veículo no cliente, com pergunta ao motorista pelo WhatsApp.",
+  "situacao": "teste",
+  "banco": "ERP",
+  "sistema_relacionado": "painel",
+  "objetos": [
+    {
+      "tipo": "tabela",
+      "nome": "dbo.CONTROLE_AVISO_CHEGADA_V2",
+      "script": {
+        "caminho": "sql/01_controle_aviso_chegada_v2.sql"
+      },
+      "observacao": "Um registro por visita e pagador."
+    },
+    {
+      "tipo": "tabela",
+      "nome": "dbo.LOG_EXECUCAO_AVISO_V2",
+      "script": {
+        "caminho": "sql/04_log_execucao_aviso_v2.sql"
+      },
+      "observacao": "Rodar antes do 02."
+    },
+    {
+      "tipo": "tabela",
+      "nome": "dbo.PERGUNTA_MOTORISTA_V2",
+      "script": {
+        "caminho": "sql/05_pergunta_motorista_v2.sql"
+      },
+      "observacao": "Rodar antes do 02."
+    },
+    {
+      "tipo": "procedure",
+      "nome": "dbo.SP_AVISO_V2_PERGUNTAS_PENDENTES",
+      "script": {
+        "caminho": "sql/05_pergunta_motorista_v2.sql"
+      },
+      "observacao": "Usada pelo gateway de WhatsApp."
+    },
+    {
+      "tipo": "procedure",
+      "nome": "dbo.SP_AVISO_V2_PERGUNTA_ENVIADA",
+      "script": {
+        "caminho": "sql/05_pergunta_motorista_v2.sql"
+      },
+      "observacao": "Usada pelo gateway de WhatsApp."
+    },
+    {
+      "tipo": "procedure",
+      "nome": "dbo.SP_AVISO_V2_PERGUNTA_RESPOSTA",
+      "script": {
+        "caminho": "sql/05_pergunta_motorista_v2.sql"
+      },
+      "observacao": "Usada pelo gateway de WhatsApp."
+    },
+    {
+      "tipo": "procedure",
+      "nome": "dbo.SP_AVISO_V2_PERGUNTAS_ABERTAS",
+      "script": {
+        "caminho": "sql/05_pergunta_motorista_v2.sql"
+      },
+      "observacao": "Usada pelo gateway de WhatsApp."
+    },
+    {
+      "tipo": "funcao",
+      "nome": "dbo.FN_MINUTOS_CONTADOS_V2",
+      "script": {
+        "caminho": "sql/02_sp_aviso_chegada_v2.sql"
+      },
+      "observacao": "Regra da contagem do tempo."
+    },
+    {
+      "tipo": "funcao",
+      "nome": "dbo.FN_MINUTOS_JANELA_V2",
+      "script": {
+        "caminho": "sql/02_sp_aviso_chegada_v2.sql"
+      },
+      "observacao": "Atalho da anterior, sem a data programada."
+    },
+    {
+      "tipo": "procedure",
+      "nome": "dbo.SP_AVISO_CHEGADA_V2",
+      "script": {
+        "caminho": "sql/02_sp_aviso_chegada_v2.sql"
+      },
+      "observacao": ""
+    },
+    {
+      "tipo": "job",
+      "nome": "JOB_AVISO_CHEGADA_V2",
+      "script": {
+        "caminho": "sql/03_job_aviso_chegada_v2.sql"
+      },
+      "observacao": "A cada 5 minutos."
+    }
+  ],
+  "anexos": [],
+  "observacoes": "Ordem da instalação: 01, 04, 05, 02 e 03.",
+  "atualizado_em": "2026-12-25T10:00:00-03:00"
+}
