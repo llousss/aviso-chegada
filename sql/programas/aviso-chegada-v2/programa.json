@@ -2,7 +2,7 @@
   "id": "aviso-chegada-v2",
   "nome": "Aviso de chegada e saída (V2)",
   "descricao": "Avisa a chegada, cada hora de espera e a saída do veículo no cliente, com pergunta ao motorista pelo WhatsApp.",
-  "situacao": "teste",
+  "situacao": "producao",
   "banco": "ERP",
   "sistema_relacionado": "painel",
   "objetos": [

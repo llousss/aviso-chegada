@@ -6,7 +6,7 @@ import app as app_mod
 import posicoes
 from conftest import AGORA, posicao
 
-CERCA = {'ID': 436, 'NOME': 'CLIENTE X - SANTOS', 'RAIO': 300, 'LATITUDE': -23.0, 'LONGITUDE': -46.0}
+CERCA = {'ID': 9001, 'NOME': 'CLIENTE X - CIDADE A', 'RAIO': 300, 'LATITUDE': -23.0, 'LONGITUDE': -46.0}
 CLIENTE = {'COD_PARCEIRO': 30005, 'RAZAO_SOCIAL': 'CLIENTE X', 'LAT': -23.001, 'LON': -46.0, 'RAIO_METROS': 184}
 # 0,001° de latitude ≈ 111 m
 DENTRO = -23.0015
@@ -31,15 +31,15 @@ def test_montar_distancia_dentro_fora_e_buraco():
     linhas = [posicao(t0, lat=FORA), posicao(t0 + timedelta(minutes=2), lat=DENTRO),
               posicao(t0 + timedelta(minutes=30), lat=DENTRO, ign=0), posicao(t0 + timedelta(minutes=32), lat=FORA)]
     r = posicoes.montar('ABC1D23', t0, t0 + timedelta(hours=1), AGORA, linhas, {}, CLIENTE, [CERCA],
-                        [{'CERCA_ID': 436, 'DATA_ENTRADA': t0 + timedelta(minutes=3), 'DATA_SAIDA': None}])
+                        [{'CERCA_ID': 9001, 'DATA_ENTRADA': t0 + timedelta(minutes=3), 'DATA_SAIDA': None}])
     assert r['placa'] == 'ABC-1D23' and r['modo'] == 'distancia'
     assert [p['dentro'] for p in r['posicoes']] == [False, True, True, False]
     assert r['posicoes'][1]['dist'] == 167 and r['posicoes'][2]['ign'] is False
-    assert r['alvos'] == [{'nome': 'CLIENTE X - SANTOS', 'tipo': 'cerca', 'raio': 300, 'forma': 'circulo',
+    assert r['alvos'] == [{'nome': 'CLIENTE X - CIDADE A', 'tipo': 'cerca', 'raio': 300, 'forma': 'circulo',
                            'lat': -23.0, 'lon': -46.0, 'poligono': None}]
     assert r['resumo']['primeira_dentro'] == '2026-10-05T08:02:00' and r['resumo']['ultima_dentro'] == '2026-10-05T08:30:00'
     assert r['resumo']['buracos'] == [{'de': '2026-10-05T08:02:00', 'ate': '2026-10-05T08:30:00', 'min': 28}]
-    assert r['cerca_eventos'] == [{'cerca': 'CLIENTE X - SANTOS', 'entrada': '2026-10-05T08:03:00', 'saida': None}]
+    assert r['cerca_eventos'] == [{'cerca': 'CLIENTE X - CIDADE A', 'entrada': '2026-10-05T08:03:00', 'saida': None}]
 
 
 def test_sem_cerca_usa_cadastro_e_sem_cliente_usa_velocidade():

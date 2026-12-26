@@ -49,9 +49,9 @@
 --
 -- Destinatários (P26): chegada e avisos internos → @EMAIL_INTERNO; 1h/2h/3h e saída → cliente.
 --
--- Validação: tudo vai para @EMAIL_VALIDACAO (equipe interna). Com @MODO_VALIDACAO = 1 os e-mails separados vão
+-- Nesta cópia o modo de validação vem ligado: tudo vai para @EMAIL_VALIDACAO (equipe interna). Com ele, os e-mails separados vão
 -- para @EMAIL_VALIDACAO + pagador<COD_PAGADOR>@m.m (endereço fictício que só identifica o grupo) e o corpo mostra
--- os contatos tipo 8 que receberiam. As listas reais por grupo de operação ficam comentadas até a liberação.
+-- os contatos tipo 8 que receberiam. As listas por grupo de operação ficam comentadas, com endereços fictícios.
 --
 -- Rodar DEPOIS do 01 (colunas do controle), do 04 (LOG_EXECUCAO_AVISO_V2) e do 05 (PERGUNTA_MOTORISTA_V2). Este arquivo
 -- cria primeiro as funções FN_MINUTOS_CONTADOS_V2 e FN_MINUTOS_JANELA_V2 e depois a SP (rodar o arquivo inteiro).

@@ -1,8 +1,8 @@
--- Job da V2 — roda a SP_AVISO_CHEGADA_V2 a cada 5 minutos (igual ao job de produção)
+-- Job da V2 — roda a SP_AVISO_CHEGADA_V2 a cada 5 minutos (igual ao job da V1)
 --
--- Valida a V2 com dados reais em paralelo à V1. Os e-mails vão só para a equipe interna (+ endereços
--- fictícios @m.m). NÃO altera o job de produção
--- JOB_AVISO_CHEGADA.
+-- Não altera o job da V1 (JOB_AVISO_CHEGADA): as duas versões podem rodar lado a lado enquanto a V2 é validada.
+-- Nesta cópia a procedure vem com @MODO_VALIDACAO = 1: os e-mails vão só para a equipe interna (+ endereços
+-- fictícios @m.m).
 
 USE msdb;
 GO
@@ -11,7 +11,7 @@ DECLARE @jobId BINARY(16);
 EXEC msdb.dbo.sp_add_job
     @job_name = N'JOB_AVISO_CHEGADA_V2',
     @enabled = 1,
-    @description = N'VALIDAÇÃO: processa os veículos no raio (SP_AVISO_CHEGADA_V2) e insere alertas na FILA_EMAILS a cada 5 minutos.',
+    @description = N'Processa os veículos no raio (SP_AVISO_CHEGADA_V2) e insere alertas na FILA_EMAILS a cada 5 minutos.',
     @category_name = N'[Uncategorized (Local)]',
     @job_id = @jobId OUTPUT;
 

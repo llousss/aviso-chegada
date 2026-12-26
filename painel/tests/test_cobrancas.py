@@ -28,7 +28,7 @@ def cte(numero, codpag=900, frepes=1000.0, **kw):
     d = {'NUM_CTE': numero, 'COD_FILIAL': 1, 'SERIE_CTE': '3', 'PLACA': 'ABC1D23', 'COD_REMETENTE': 10, 'LOCAL_COLETA': None, 'MUNICIPIO_COLETA': 1,
          'DATA_CADASTRO': datetime(2026, 11, 19, 15, 0), 'COD_DESTINATARIO': 555, 'FRETE_PESO': frepes, 'FRETE_TOTAL': 2000.0, 'COD_PAGADOR': codpag,
          'PAG_NOME': 'ALFA SA', 'REM_NOME': 'ALFA UNIDADE 1', 'CIDADE_COLETA': 'CIDADE A', 'UF_COLETA': 'SP',
-         'LOCAL_COLETA_NOME': None, 'DES_NOME': 'CLIENTE DESTINO LTDA', 'DES_CIDADE': 'JUNDIAI', 'DES_UF': 'SP'}
+         'LOCAL_COLETA_NOME': None, 'DES_NOME': 'CLIENTE DESTINO LTDA', 'DES_CIDADE': 'CIDADE B', 'DES_UF': 'SP'}
     d.update(kw)
     return d
 

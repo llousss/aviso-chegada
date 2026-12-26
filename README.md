@@ -1,20 +1,33 @@
-# Aviso de chegada e saída
+# Estadia: da chegada à cobrança
 
 [![testes](https://github.com/llousss/aviso-chegada/actions/workflows/testes.yml/badge.svg)](https://github.com/llousss/aviso-chegada/actions/workflows/testes.yml)
 
-Rotina T-SQL que avisa por e-mail a chegada, cada hora de espera e a saída do caminhão no cliente, a partir da
-posição do rastreador, com pergunta ao motorista antes de cobrar, e um painel web só de leitura do banco que mostra o que
-essa rotina decidiu.
+Sistema que cobre o processo de estadia do início ao fim. O GPS marca a chegada do caminhão no cliente, uma rotina T-SQL
+conta a espera e confirma com o motorista pelo WhatsApp. Os alertas saem por e-mail e, na saída, um painel web calcula a
+cobrança, preenche a planilha e a envia depois que uma pessoa confere.
+
+**Estudo de caso, com demonstração:** [matheusggl.pages.dev/projetos/alerta-chegada](https://matheusggl.pages.dev/projetos/alerta-chegada/)
 
 > Cópia anonimizada de um sistema em produção numa transportadora: nomes, dados e endereços foram trocados; a
 > lógica é a original.
 
 ## O problema
 
-A operação não sabia, na hora, quando um caminhão chegava ao cliente, e ninguém registrava de forma automática
-quanto tempo ele ficava parado esperando carga ou descarga. Esse tempo é a base da cobrança de estadia. Além disso,
-a primeira versão da rotina rodava dentro do banco sem nenhuma tela: quando um e-mail não saía, ou saía na hora
-errada, não havia como ver o que ela tinha decidido.
+Estadia é o valor cobrado quando o caminhão espera no cliente além do combinado. Para cobrar, é preciso saber a que horas
+ele chegou, quanto esperou e quando saiu, e nada disso tinha registro automático. Depois vinha a conta, feita à mão no
+Excel: horas, carência, pernoite, imposto e a planilha no layout de cada cliente.
+
+| Etapa | Problema | Solução |
+| --- | --- | --- |
+| Chegada | A operação não sabia, na hora, que o caminhão tinha chegado | Uma rotina no banco cruza o GPS com a cerca do cliente a cada 5 minutos e avisa a equipe interna |
+| Contagem | Ninguém registrava quanto tempo ele ficava parado | Uma função conta a espera, com as exceções de horário, domingo e chegada na véspera |
+| Confirmação | O GPS não sabe se o motorista já foi chamado | Com 1 h, 2 h e 3 h contadas, ele responde pelo WhatsApp; "sim" encerra a visita sem cobrança |
+| Alertas | Um aviso errado acusa um cliente que já estava atendendo | O e-mail da hora só vai ao pagador do frete quando o motorista responde "não" |
+| Planilha | Carência, pernoite, imposto e layout eram calculados à mão | A saída com 3 h ou mais vira uma cobrança calculada, com os dados do CT-e e a taxa do cliente |
+| Envio | Cobrança errada ou repetida desgasta a relação com o cliente | Só sai a cobrança validada por uma pessoa, com a planilha congelada em anexo e histórico de quem fez o quê |
+
+A primeira versão da rotina também rodava sem nenhuma tela: quando um e-mail não saía, ou saía na hora errada, não havia
+como ver o que ela tinha decidido. O painel de auditoria resolve isso.
 
 ## Como funciona
 
@@ -23,9 +36,13 @@ flowchart LR
     R[Rastreador<br/>posições e cercas] --> V[View de entregas do ERP<br/>status da viagem]
     V --> J[Job SQL Agent a cada 5 min<br/>SP_AVISO_CHEGADA_V2]
     J --> C[(Controle por visita<br/>CONTROLE_AVISO_CHEGADA_V2)]
+    J <--> M[Motorista no WhatsApp<br/>já foi chamado?]
     J --> F[(Fila de e-mails do ERP<br/>FILA_EMAILS)]
-    F --> E[E-mail ao cliente<br/>chegada, 1 h, 2 h, 3 h, saída]
-    C --> P[Painel de auditoria<br/>Flask, só leitura]
+    F --> E[Alertas por e-mail<br/>chegada, 1 h, 2 h, 3 h, saída]
+    C --> P[Painel de auditoria<br/>Flask, só leitura no ERP]
+    P --> K[Cobrança calculada<br/>carência, horas, pernoite, imposto]
+    K --> H{Uma pessoa<br/>confere e valida}
+    H --> S[E-mail de cobrança<br/>com a planilha em anexo]
 ```
 
 - O gatilho é o job do SQL Server Agent, a cada 5 minutos. A procedure lê os veículos que a view de entregas mostra
@@ -38,7 +55,8 @@ flowchart LR
   08h. Chegada entre 05h e 08h conta das 08h; chegada em dia anterior ao programado conta das 08h do dia programado.
 - Ao completar 1 h, 2 h e 3 h contadas, a rotina grava uma pergunta ao motorista ("já foi chamado para a
   carga/descarga?"), que um gateway de WhatsApp envia. Com "sim", os avisos seguintes e a cobrança param; com "não", sai o
-  e-mail daquela hora pela fila do ERP. O gateway só usa quatro procedures e não faz parte desta cópia.
+  e-mail daquela hora pela fila do ERP. O gateway só usa quatro procedures e fica em outro repositório:
+  [gateway-whatsapp](https://github.com/llousss/gateway-whatsapp).
 - Com documentos de pagadores diferentes no mesmo manifesto, sai um e-mail por pagador, só com os documentos dele,
   para os contatos cadastrados como "alerta de carga/descarga".
 - A saída vem, nesta ordem, do documento, da view de entregas ou do GPS; numa falha de sinal, vale a última posição dentro
@@ -46,7 +64,21 @@ flowchart LR
   somou 3 h contadas.
 - O painel lê o controle, a fila de e-mails, as perguntas, o log do job e as posições. A tela **Hoje** se atualiza a cada
   60 s; **Paradas** mostra onde e por quanto tempo um veículo ficou parado em até 31 dias (cliente, base, endereço
-  cadastrado ou fora) e exporta para Excel; **Cobranças** monta a planilha de estadia para validação.
+  cadastrado ou fora) e exporta para Excel.
+
+### A cobrança
+
+1. **Captura.** A cada 10 minutos, o painel copia as saídas com 3 h ou mais contadas para um banco próprio (SQLite) e lê no
+   ERP os documentos, o frete e o veículo de cada uma.
+2. **Cálculo.** A espera é dividida em blocos de horas e de pernoite (22h às 06h). A carência de 3 h sai uma vez só; as
+   horas usam a taxa do pagador, e o pernoite, um percentual do frete peso.
+3. **Conferência.** A tela **Cobranças** mostra de onde veio cada valor. Sem a taxa do cliente ou um dado do documento, a
+   cobrança fica com pendência e não pode ser validada.
+4. **Validação.** Validar grava a planilha no layout do cliente e congela o arquivo. Corrigir exige desfazer a validação,
+   e isso fica no histórico.
+5. **Envio.** O e-mail sai por SMTP com a planilha validada em anexo.
+
+O cálculo nasceu num sistema separado, a [calculadora-estadia](https://github.com/llousss/calculadora-estadia).
 
 ## Telas
 
@@ -55,11 +87,11 @@ Capturas do modo demonstração (`painel/demo.py`): placas, clientes, documentos
 ![Hoje](docs/telas/hoje.png)
 *Hoje: quem está no cliente, quanto já contou, quais avisos saíram e quando começa a cobrar.*
 
-![Paradas do veículo](docs/telas/paradas.png)
-*Paradas: o período dia a dia, onde o veículo ficou mais tempo e cada parada com o local identificado.*
-
 ![Cobranças de estadia](docs/telas/cobrancas.png)
 *Cobranças: saídas com mais de 3 h agrupadas por pagador, com o que falta para validar.*
+
+![Paradas do veículo](docs/telas/paradas.png)
+*Paradas: o período dia a dia, onde o veículo ficou mais tempo e cada parada com o local identificado.*
 
 ![Tendências](docs/telas/tendencias.png)
 *Tendências: visitas por dia, clientes que mais seguram os veículos e horário das chegadas.*
@@ -76,13 +108,15 @@ Capturas do modo demonstração (`painel/demo.py`): placas, clientes, documentos
   escrita. As leituras usam `WITH (NOLOCK)` para não segurar o job nem o envio de e-mails.
 - **Versão nova ao lado da antiga** — a V2 tem procedure, tabela de controle, job e origem na fila próprios
   (`*_V2`, `ALERTA_RAIO_V2_*`), e o job começa 2 min 30 s depois do da V1 para as duas não lerem a view ao mesmo
-  tempo. As duas rodam em paralelo com dados reais; a V1 está em
+  tempo. As duas rodaram em paralelo, com dados reais, durante a validação da V2; a V1 está em
   `sql/programas/aviso-chegada-v1/` para comparação.
 - **Saída sem alarme falso** — falha de GPS e reentrada gravada com atraso pela cerca geravam saídas falsas; a rotina
   espera 10 minutos fora do cliente e a cerca fechada, e descarta a saída da view quando o rastreador mostra o veículo de
   volta.
 - **Perguntar antes de cobrar** — o GPS diz que o veículo está no cliente, mas não se ele já está sendo atendido. A
   resposta do motorista decide o e-mail; sem resposta ou com falha no envio, a rotina não acusa espera ao cliente.
+- **O sistema calcula, uma pessoa cobra** — a planilha sai pronta, mas só é enviada depois de validada. O que foi
+  conferido é exatamente o arquivo que vai em anexo, mesmo que a taxa do cliente mude depois.
 - **Paradas com o local explicado** — cada parada é comparada com as cercas (polígono ou círculo), depois com o
   cadastro de clientes e só então com a referência do rastreador; a tela diz de onde veio o nome.
 - **Scripts conferidos sem banco** — quem aplica o SQL é outra equipe, então um erro só apareceria na entrega.
@@ -144,7 +178,8 @@ python app.py                     # http://localhost:8000
 
 Sem o banco do ERP, o login e as telas abrem, mas as leituras respondem com a mensagem de erro do banco. Nesse caso,
 use `COBRANCA_CAPTURA_MIN=0` no `.env` para desligar a captura periódica das cobranças. O envio de e-mail da aba
-Cobranças fica em modo validação (só para `COBRANCA_EMAIL_TESTE`) enquanto `COBRANCA_ENVIO_REAL` não for `sim`.
+Cobranças fica em modo validação (só para `COBRANCA_EMAIL_TESTE`) enquanto `COBRANCA_ENVIO_REAL` não for `sim`. Em
+produção, os alertas e as cobranças vão aos clientes; esta cópia vem com a validação ligada no SQL e no painel.
 
 ## Testes
 
